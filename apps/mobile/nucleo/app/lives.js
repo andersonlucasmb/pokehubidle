@@ -233,10 +233,11 @@ export class LivesDoApp {
   }
 
   /** A conta saiu do app: fecha as lives dela e esquece escolhas, saldos e subs. Os pontos por dia (histórico) ficam. */
-  async esquecerConta(nick) {
+  async esquecerConta(nick, eraPrincipal = false) {
     await this.esquecerAgora(nick);
-    // O login da Twitch/Kick dela (perfil da WebView), depois que os players fecharam.
-    await this.p?.apagarPerfil?.(nick)?.catch?.((e) => this.log(`Lives: o login de ${nick} não foi apagado (${e.message})`));
+    // O login da Twitch/Kick dela, depois que os players fecharam: o perfil da WebView ou, na principal, os cookies de
+    // sempre (nome vazio). Sem isso, a conta seguinte viraria principal com o login da que saiu.
+    await this.p?.apagarPerfil?.(eraPrincipal ? '' : nick)?.catch?.((e) => this.log(`Lives: o login de ${nick} não foi apagado (${e.message})`));
   }
 
   async esquecerAgora(nick) {

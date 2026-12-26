@@ -112,7 +112,7 @@ export class ExtrasDoApp {
       painel: painelDaConta({ conta, ritmo, catalogos: cat, hunt: base, modInicial: caca.jogo?.mod?.inicial }),
       custos: custosDaSessao({ metricas: m, catalogos: cat, horas }),
       estoque: inventario(conta, cat, m, horas, agora),
-      capturas: (s.capturas ?? []).slice(0, 5).map((c) => ({ em: c.em, nome: c.nome, nivel: c.nivel, shiny: c.shiny })),
+      capturas: (s.capturas ?? []).slice(0, 5).map((c) => ({ em: c.em, nome: c.nome, nivel: c.nivel, shiny: c.shiny, potencia: c.potencia })),
     };
   }
 

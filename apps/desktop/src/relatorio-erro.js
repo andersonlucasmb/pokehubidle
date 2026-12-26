@@ -20,8 +20,11 @@ export function limparTexto(texto, nicks = []) {
   s = s.replace(/\bBearer\s+\S+/gi, 'Bearer [removido]');
   s = s.replace(/(https?:\/\/[^\s?#"']+)[?#][^\s"']*/g, '$1?[removido]');
   s = s.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[e-mail removido]');
-  s = s.replace(/([A-Za-z]:[\\/]+Users[\\/]+)[^\\/\s"']+/gi, '$1[usuário]');
-  s = s.replace(/(\/(?:home|Users)\/)[^/\s"']+/g, '$1[usuário]');
+  // O nome do usuário vai até a próxima barra: pode ter espaço ("Maria Souza").
+  s = s.replace(/([A-Za-z]:[\\/]+Users[\\/]+)(?:[^\\/"'\r\n:*?<>|]+(?=[\\/"'\r\n]|$)|[^\\/\s"']+)/gi, '$1[usuário]');
+  s = s.replace(/(\/(?:home|Users)\/)(?:[^/"'\r\n:]+(?=[/"'\r\n]|$)|[^/\s"']+)/g, '$1[usuário]');
+  // Endereço de proxy (o aviso de VPN mostra qual é).
+  s = s.replace(/(passam por um proxy \()[^)]*\)/gi, '$1[removido])');
   // Sequência longa de letras e números misturados (token, chave, hash): fora.
   s = s.replace(/[A-Za-z0-9_\-+=.]{24,}/g, (m) => (/\d/.test(m) && /[A-Za-z]/.test(m) ? '[removido]' : m));
   const lista = [...new Set(nicks.filter((n) => typeof n === 'string' && n.trim().length >= 2))].sort((a, b) => b.length - a.length);

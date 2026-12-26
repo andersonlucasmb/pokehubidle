@@ -66,6 +66,7 @@ function ativoDoResumo(c) {
     pct: fracaoDoNivel(pk.xp, pk.xpNivel, pk.xpProximo),
     looktypes: [pk.shiny ? pk.lookShiny : null, pk.looktype].map(Number).filter((x) => x > 1),
     shiny: !!pk.shiny,
+    potencia: numero(pk.potencia),
     inicial: !!pk.starter,
   };
 }
@@ -79,6 +80,7 @@ export function equipeDoResumo(c) {
     looktypes: [pk.shiny ? pk.lookShiny : null, pk.looktype].map(Number).filter((x) => x > 1),
     desmaiado: pk.hp != null && Number(pk.hp) <= 0,
     shiny: !!pk.shiny,
+    potencia: numero(pk.potencia),
     ativo: pk.id === c.activeId,
   }));
 }

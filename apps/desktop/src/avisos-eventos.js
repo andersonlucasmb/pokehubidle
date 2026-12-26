@@ -5,6 +5,8 @@ import { DROPS_RAROS, DROPS_RAROS_PADRAO, dropsRarosDoEvento, idsQueAvisam } fro
 
 // Os drops que valem aviso vêm de drops-raros.js (a lista do jogo; o boss token é comum demais para avisar).
 export { DROPS_RAROS };
+/** P5: a potência máxima de um pokémon. */
+export const ehP5 = (p) => Number(p?.potencia) >= 5;
 const MIN = 60_000;
 const DESMAIO_JANELA_MS = 10 * MIN;
 
@@ -34,9 +36,15 @@ export class AvisosDeEventos {
       const nome = this.selvagem.get(nick);
       return { tipo: 'shiny', titulo: `${nick}: shiny à vista!`, texto: `${nome ? `${nome} shiny apareceu` : 'Apareceu um shiny'}; a bola já foi arremessada.`, alvo: 'conta:capturas', ...(nome ? { imagem: { pokemon: [], nome } } : {}) };
     }
-    if (e.k === 'capturado' && e.pokemon?.shiny) {
+    if (e.k === 'capturado' && (e.pokemon?.shiny || ehP5(e.pokemon))) {
       const p = e.pokemon;
-      return { tipo: 'shiny', titulo: `${nick}: shiny capturado!`, texto: `${p.nome ?? 'Pokémon'} shiny${p.level ? `, nível ${p.level}` : ''}${p.quality != null ? `, qualidade ${Number(p.quality).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}` : ''}.`, alvo: 'conta:capturas', imagem: { pokemon: [p.lookShiny, p.looktype].map(Number).filter((x) => x > 1), nome: p.nome ?? null } };
+      const p5 = ehP5(p);
+      const oQue = [p.shiny ? 'shiny' : null, p5 ? 'P5' : null].filter(Boolean).join(' ');
+      return {
+        tipo: p.shiny ? 'shiny' : 'p5', ...(p.shiny && p5 ? { tambem: 'p5' } : {}), titulo: `${nick}: ${oQue} capturado!`,
+        texto: `${p.nome ?? 'Pokémon'} ${oQue}${p.level ? `, nível ${p.level}` : ''}${p.quality != null ? `, qualidade ${Number(p.quality).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}` : ''}.`,
+        alvo: 'conta:capturas', imagem: { pokemon: [p.shiny ? p.lookShiny : null, p.looktype].map(Number).filter((x) => x > 1), nome: p.nome ?? null },
+      };
     }
     if ((e.k === 'morte' && e.quem === 'selvagem') || e.k === 'bossMorto') {
       const raros = dropsRarosDoEvento(e, this.dropsQueAvisam);

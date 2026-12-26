@@ -10,6 +10,7 @@ const PILHA_MAX = 256 * 1024;
 const RESPOSTA_MAX = 16 * 1024 * 1024; // letras de uma resposta (o catálogo vem em partes bem menores)
 const PRAZO_CARGA_MS = 20_000; // montar o catálogo inteiro
 const PRAZO_CHAMADA_MS = 3_000;
+const PRAZO_MODULOS_MS = 30_000; // todos os módulos juntos: arquivos em laço não seguram o app por minutos
 const PARTE_DO_CATALOGO = 200; // espécies por vez
 const GUARDADOS_MAX = 64; // resultados grandes (listas, conjuntos) que o hub devolve depois numa outra chamada
 const MEMORIA_DE_CONTAS_MAX = 20_000;
@@ -233,12 +234,15 @@ export async function criarCercado({ novoMotor, textos, modulos, fontes }) {
   // Carrega cada módulo e anota o que ele exporta.
   const exportados = new Map();
   const falhas = [];
+  const limite = Date.now() + PRAZO_MODULOS_MS;
   for (const [chave, caminho] of modulos) {
     if (!textos.has(caminho)) continue;
+    const sobra = limite - Date.now();
+    if (sobra <= 0) { falhas.push({ chave, erro: 'o tempo para carregar as fórmulas acabou' }); continue; }
     const meus = [];
     const meu = (h) => { meus.push(h); return h; };
     try {
-      const ns = comPrazo(PRAZO_CARGA_MS, () => {
+      const ns = comPrazo(Math.min(PRAZO_CARGA_MS, sobra), () => {
         const h = meu(rodar(`import * as tudo from ${JSON.stringify(`/${caminho}`)}; export const cercadoTudo = tudo;`, `entrada-${chave}.mjs`, 'module'));
         const estado = vm.getPromiseState(h);
         if (estado.type === 'rejected') throw erroDe(estado.error);

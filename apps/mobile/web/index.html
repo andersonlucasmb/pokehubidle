@@ -216,7 +216,7 @@
       </details>
       <details id="bloco-backup">
         <summary>Backup</summary>
-        <p class="discreto">Salva o reabastecer e os avisos em Downloads/PokeHubIdle. As contas não vão junto: no aparelho novo, entre de novo em cada uma. Importar também aceita reabastecer.json e preferencias.json do PC.</p>
+        <p class="discreto">Salva o reabastecer e os avisos em Downloads/PokeHubIdle. As contas não vão junto: no aparelho novo, entre de novo em cada uma. O reabastecer importado vem desligado: confira os limites e ligue em cada conta. Importar também aceita reabastecer.json e preferencias.json do PC.</p>
         <div class="botoes">
           <button id="backup-exportar" type="button">Exportar</button>
           <label class="botao-arquivo">Importar<input id="backup-importar" type="file" accept=".json,application/json"></label>
@@ -250,6 +250,11 @@
       <details id="bloco-registro">
         <summary>Registro</summary>
         <ol id="registro" class="registro" translate="no"></ol>
+      </details>
+      <details id="bloco-licencas">
+        <summary>Licenças</summary>
+        <p class="discreto">O PokeHubIdle tem código aberto (licença MIT) e usa os componentes livres abaixo.</p>
+        <pre id="licencas-texto" class="licencas" translate="no" tabindex="0" aria-label="Licenças"></pre>
       </details>
       <details id="bloco-apoie">
         <summary>Apoie o PokeHubIdle</summary>
@@ -291,6 +296,7 @@
   <dialog id="dialogo-conta" aria-labelledby="conta-titulo">
     <form method="dialog">
       <h2 tabindex="-1" autofocus id="conta-titulo" translate="no"></h2>
+      <div id="conta-cartao"></div>
       <h3>Caça ao vivo</h3>
       <dl id="conta-ao-vivo" class="visor mini"></dl>
       <dl id="conta-ritmo" class="visor mini"></dl>

@@ -206,6 +206,18 @@ function medianaPonderada(pares) {
   return { mediana: quantil(0.5), p25: quantil(0.25), p75: quantil(0.75) };
 }
 
+// O quanto uma venda pesa na conta: nota parecida, venda recente, nível parecido e os mesmos golpes extras. 0: não entra.
+const NOTA_PARECIDA = 0.75;
+function pesoDaVenda(a, { nota, nivel, extras }, agora) {
+  if (a.nota == null || Math.abs(a.nota - nota) > 1.5) return 0;
+  const wNota = Math.exp(-(((a.nota - nota) / 0.6) ** 2));
+  const wIdade = 0.5 ** (Math.max(0, agora - a.em) / (10 * DIA));
+  const wNivel = nivel && a.nivel ? Math.exp(-Math.abs(Math.log(a.nivel / nivel))) : 0.5;
+  // Venda que diz se tinha Z-Move ou AoE: a do mesmo jeito do seu pesa mais.
+  const wExtras = a.extras && extras ? (a.extras.zmove === !!extras.zmove ? 1 : 0.35) * (a.extras.aoe === !!extras.aoe ? 1 : 0.35) : 1;
+  return wNota * wIdade * wNivel * wExtras;
+}
+
 /**
  * Valor de mercado de um pokémon: mediana ponderada das vendas da mesma espécie e shiny, pesando nota
  * parecida, nível parecido e venda recente. Devolve, por moeda, o valor bruto, o líquido (sem a taxa do
@@ -221,17 +233,12 @@ export function avaliarPokemon(pk, amostras, { agora = Date.now(), mod = null, m
     const pares = [];
     let parecidas = 0;
     for (const a of amostras) {
-      if (a.moeda !== moeda || a.nota == null) continue;
-      const dn = a.nota - nota;
-      if (Math.abs(dn) > 1.5) continue;
-      if (Math.abs(dn) <= 0.75) parecidas++;
-      const wNota = Math.exp(-((dn / 0.6) ** 2));
-      const wIdade = 0.5 ** (Math.max(0, agora - a.em) / (10 * DIA));
-      const wNivel = nivel && a.nivel ? Math.exp(-Math.abs(Math.log(a.nivel / nivel))) : 0.5;
-      // Venda que diz se tinha Z-Move ou AoE: a do mesmo jeito do seu pesa mais.
-      const wExtras = a.extras && pk?.extras ? (a.extras.zmove === !!pk.extras.zmove ? 1 : 0.35) * (a.extras.aoe === !!pk.extras.aoe ? 1 : 0.35) : 1;
+      if (a.moeda !== moeda) continue;
+      const peso = pesoDaVenda(a, { nota, nivel, extras: pk?.extras }, agora);
+      if (!peso) continue;
+      if (Math.abs(a.nota - nota) <= NOTA_PARECIDA) parecidas++;
       if (a.extras) comExtras++;
-      pares.push([a.preco, wNota * wIdade * wNivel * wExtras]);
+      pares.push([a.preco, peso]);
     }
     const m = medianaPonderada(pares);
     if (!m) continue;
@@ -247,6 +254,19 @@ export function avaliarPokemon(pk, amostras, { agora = Date.now(), mod = null, m
     vendas: amostras.length,
     vendasComExtras: comExtras,
   };
+}
+
+/**
+ * As vendas que sustentam o preço de um pokémon numa moeda, da que mais pesa para a que menos pesa. `parecida`: nota a até
+ * 0,75 da sua (as outras só ajudam a mostrar o mercado da espécie).
+ */
+export function vendasDoPreco(pk, amostras, moeda, { agora = Date.now() } = {}) {
+  const nota = Number(pk?.nota);
+  if (!Number.isFinite(nota)) return [];
+  const quem = { nota, nivel: Number(pk?.nivel ?? pk?.level) || null, extras: pk?.extras };
+  return (Array.isArray(amostras) ? amostras : []).filter((a) => a.moeda === moeda && a.preco > 0)
+    .map((a) => ({ em: a.em, preco: a.preco, nota: a.nota, nivel: a.nivel, potencia: a.potencia, peso: pesoDaVenda(a, quem, agora), parecida: a.nota != null && Math.abs(a.nota - nota) <= NOTA_PARECIDA }))
+    .sort((a, b) => b.peso - a.peso || b.em - a.em);
 }
 
 /**

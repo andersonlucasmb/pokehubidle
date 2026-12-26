@@ -93,6 +93,25 @@ export function sugestaoDeAnuncio(avMoeda, moeda, mod = null) {
   return { rapido: linha(Math.min(p25, avMoeda.valor)), sugerido: linha(avMoeda.valor), alto: linha(Math.max(p75, avMoeda.valor)), parecidas: avMoeda.parecidas, poucas: !!avMoeda.poucas };
 }
 
+/**
+ * O porquê do preço sugerido: quantas vendas parecidas saíram por ele ou mais, entre quais valores a maioria ficou, o quanto
+ * elas variam e se há um parecido mais barato à venda agora. `vendas`: de vendasDoPreco. `anuncios`: preços pedidos agora.
+ */
+export function explicarPreco(sugestao, vendas, anuncios = []) {
+  if (!sugestao) return null;
+  const preco = sugestao.sugerido.preco;
+  const parecidas = vendas.filter((v) => v.parecida);
+  const precos = parecidas.map((v) => v.preco).sort((a, b) => a - b);
+  const maisBarato = anuncios.filter((p) => p > 0).sort((a, b) => a - b)[0] ?? null;
+  return {
+    parecidas: parecidas.length, porEleOuMais: precos.filter((p) => p >= preco).length,
+    faixa: [sugestao.rapido.preco, sugestao.alto.preco], menor: precos[0] ?? null, maior: precos.at(-1) ?? null,
+    // Vendas de pokémon iguais no papel saem por valores bem diferentes: acima de 2 vezes, a tela avisa.
+    variaMuito: sugestao.rapido.preco > 0 && sugestao.alto.preco / sugestao.rapido.preco >= 2,
+    poucas: sugestao.poucas, maisBarato, temMaisBarato: maisBarato != null && maisBarato < preco,
+  };
+}
+
 // ---------- Z-Move e golpe em área ----------
 export const NOME_DISCO_AOE = 'AoE TM Disk';
 export const nomeDoDiscoZmove = (tipo) => (tipo ? `${String(tipo).charAt(0).toUpperCase()}${String(tipo).slice(1).toLowerCase()}-Type TM Disk` : null);

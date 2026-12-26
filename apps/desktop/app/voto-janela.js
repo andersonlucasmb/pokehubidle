@@ -11,7 +11,7 @@ function marca(texto) {
   for (const ch of String(texto)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; }
   return h.toString(36);
 }
-const segura = (texto) => {
+export const segura = (texto) => {
   const t = String(texto ?? '');
   const limpo = t.replace(/[^\w-]/g, '').slice(0, 40);
   return limpo === t && limpo ? limpo : `${limpo || 'conta'}-${marca(t)}`;
@@ -42,7 +42,7 @@ export const tituloDoVoto = (nick) => `Voto no IdleHub — ${String(nick ?? '').
 export function opcoesDaJanela(nick, pai = null) {
   return {
     parent: pai ?? undefined, width: 1000, height: 760, title: tituloDoVoto(nick), autoHideMenuBar: true, backgroundColor: '#0f1326',
-    webPreferences: { partition: particaoDoVoto(nick), sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true },
+    webPreferences: { partition: particaoDoVoto(nick), sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, spellcheck: false },
   };
 }
 

@@ -65,6 +65,15 @@ public class ConexoesService extends Service {
         nm.createNotificationChannel(a);
     }
 
+    /** O que aparece na tela bloqueada de quem pediu para esconder os detalhes: sem nick e sem texto. */
+    static Notification semDetalhes(Context ctx, String canal, String texto) {
+        return new NotificationCompat.Builder(ctx, canal)
+            .setSmallIcon(R.drawable.ic_notificacao)
+            .setContentTitle("PokeHubIdle")
+            .setContentText(texto)
+            .build();
+    }
+
     static Notification notificacao(Context ctx, String texto) {
         criarCanais(ctx);
         Intent abrir = new Intent(ctx, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -82,6 +91,8 @@ public class ConexoesService extends Service {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(semDetalhes(ctx, CANAL, "Contas conectadas"))
             .setContentIntent(pi)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build();

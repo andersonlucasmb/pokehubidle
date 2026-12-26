@@ -1,11 +1,12 @@
 import { listaDeEspecies, simular } from '../src/simulador.js';
+import { simularTimes } from '../src/pvp.js';
 import { nomeDaRegra, normalizarConfig as normalizarCompraAuto } from '../src/compra-automatica.js';
 import { readFileSync } from 'node:fs';
 import { ordenarVitrine } from '../src/mercado-potencial.js';
 import { LivroCaixa } from '../src/livro-caixa.js';
 import { Galeria } from '../src/galeria.js';
-import { avaliarPokemon } from '../src/avaliacao.js';
-import { sugestaoDeAnuncio, tendenciaDaEspecie, valorDosExtras } from '../src/precificador.js';
+import { avaliarPokemon, vendasDoPreco } from '../src/avaliacao.js';
+import { explicarPreco, sugestaoDeAnuncio, tendenciaDaEspecie, valorDosExtras } from '../src/precificador.js';
 // Dados de demonstração, só para revisar o visual (HUB_DEMO=1). Nunca usados com conta de verdade.
 const inicio = Date.now() - 47 * 60_000;
 let abates = 0;
@@ -29,7 +30,7 @@ export function estadoDemo() {
   // HUB_DEMO_4LIVES=1: as quatro telinhas cheias (o caso que mais ocupa a coluna das lives).
   if (process.env.HUB_DEMO_4LIVES === '1') {
     const [a, , k] = base.lives;
-    base.lives = [a, { ...a, canal: 'guaxilol1' }, { ...k, resgate: a.resgate }, { ...k, canal: 'axt', resgate: a.resgate }];
+    base.lives = [a, { ...a, canal: 'guaxilol1' }, { ...k, saldo: 12_210, resgate: a.resgate }, { ...k, canal: 'axt', saldo: 1_160, resgate: [{ tipo: 'xp', custo: 2500, pronto: false, horas: 11.2, estimado: true }] }];
   }
   return { ...base, contas: [...base.contas, ...extras].filter((c) => !removidasDemo.has(c.nick)) };
 }
@@ -42,9 +43,9 @@ function estadoDemoUma(agora) {
     contas: [{
       nick: 'Treinador', status: 'online', rotulo: 'online', motivo: '',
       mapa: 'viridian-forest', ouro: 182340, gemas: 0, pokemonsNaConta: 37,
-      nivel: 1234, nivelPct: 0.62, ativo: { nome: 'Nincada', nivel: 150, pct: 0.31, looktypes: [], shiny: false, inicial: false },
+      nivel: 1234, nivelPct: 0.62, ativo: { nome: 'Nincada', nivel: 150, pct: 0.31, looktypes: [], shiny: false, potencia: 5, inicial: false },
       msOnline: 2.4 * 3_600_000,
-      equipe: [['Nincada', 150, 0], ['Spearow', 88, 0], ['Oddish', 92, 1], ['Caterpie', 1_265, 0], ['Rattata', 61, 0]].map(([nome, nivel, shiny], k) => ({ nome, nivel, looktypes: [], shiny: !!shiny, desmaiado: k === 1, ativo: k === 0 })),
+      equipe: [['Nincada', 150, 0], ['Spearow', 88, 0], ['Oddish', 92, 1], ['Caterpie', 1_265, 0], ['Rattata', 61, 0]].map(([nome, nivel, shiny], k) => ({ nome, nivel, looktypes: [], shiny: !!shiny, potencia: k === 0 || k === 2 ? 5 : 2, desmaiado: k === 1, ativo: k === 0 })),
       teto: { depot: 4810, colecao: 1220, maxDepot: 5000, maxColecao: 5000, nivelDepot: 'perto', nivelColecao: null },
       captcha: process.env.HUB_DEMO_CAPTCHA ? { desde: agora - 60_000 } : null,
       diamantes: 41, moedasInicio: { ouro: 182340 - 74_500, gemas: 0, diamantes: 41 },
@@ -663,11 +664,22 @@ const modPoderDemo = {
     compararDuelo1v1(a, ea, b, eb) { const [na, nb] = [this.nivelNoGinasio(a.level), this.nivelNoGinasio(b.level)]; const [pa, pb] = [this.poderNoNivel(a, ea, na), this.poderNoNivel(b, eb, nb)]; return { a: { nivel: na, golpe: this.melhorGolpeDoGinasio(ea, na, null, a.tmElemental), ef: 2 }, b: { nivel: nb, golpe: this.melhorGolpeDoGinasio(eb, nb, null, b.tmElemental), ef: 1 }, poderA: pa, poderB: pb, pctA: pa / (pa + pb), pctB: pb / (pa + pb) }; },
   },
 };
-export const poderListaDemo = () => ({ ok: true, nick: 'Treinador', total: TIME_PODER.length, especies: listaDeEspecies(ESPECIES_PODER), pokemons: TIME_PODER.map((p) => ({ id: p.id, nome: p.nome, nivel: p.level, shiny: !!p.shiny, papel: p.slot === 0 ? 'ativo' : p.slot != null ? 'equipe' : null })) });
+export const poderListaDemo = () => ({ ok: true, nick: 'Treinador', total: TIME_PODER.length, especies: listaDeEspecies(ESPECIES_PODER), pokemons: TIME_PODER.map((p) => ({ id: p.id, nome: p.nome, nivel: p.level, shiny: !!p.shiny, potencia: p.potencia ?? null, papel: p.slot === 0 ? 'ativo' : p.slot != null ? 'equipe' : null })) });
 export function poderDemo(q = {}) {
   const de = (id) => TIME_PODER.find((p) => String(p.id) === String(id)) ?? null;
   return simular({ bruto: q.id != null ? de(q.id) : null, speciesId: Number(q.speciesId) || null, mudancas: q.mudancas ?? {}, rival: q.rival ? de(q.rival.id) : null, especies: ESPECIES_PODER, mod: modPoderDemo, tabelaTipos: { BUG: {} }, proximas: (id) => (Number(id) === 290 ? [{ speciesId: 291, tipo: 'evolucao' }] : []) });
 }
+
+// Simulador de times do PvP (demonstração): um tabuleiro de exemplo, com a conta de verdade.
+const CASAS_DEMO = [6, 8, 8, 4, 4].flatMap((n, fileira) => Array.from({ length: n }, (_, coluna) => ({ fileira, coluna, cx: (8 - n) / 2 + coluna, cy: fileira }))).map((c, casa) => ({ casa, ...c }));
+const tabuleiroDemo = {
+  CASAS_TABULEIRO: CASAS_DEMO, VIDA_TABULEIRO: 1.5, girar: (cx, cy) => ({ cx: 7 - cx, cy: -8 - cy }), alcanceDaEspecie: (e) => (e.baseSpAtk > Math.max(e.baseAtk, e.baseHp) ? 3 : 1),
+  casasDaEquipe: (pedidas, alcances) => { const usadas = new Set(); return alcances.map((a) => { const c = CASAS_DEMO.find((x) => x.fileira === (a > 1 ? 2 : 0) && x.coluna >= 2 && !usadas.has(x.casa)); usadas.add(c.casa); return c.casa; }); },
+};
+export const pvpDemo = (meu, comum) => simularTimes({
+  ...comum, meu: meu.map((id) => TIME_PODER.find((p) => String(p.id) === String(id))).filter(Boolean), reservas: TIME_PODER, especies: ESPECIES_PODER,
+  mod: { ...modPoderDemo, tabuleiro: tabuleiroDemo, tipos: { efetividade: (a, d) => (a === 'BUG' && d === 'GRASS' ? 2 : 1) } }, tabelaTipos: { BUG: {} },
+});
 
 // ---------- Precificador (demonstração): vendas inventadas, contas de verdade ----------
 const DIA_DEMO = 86_400_000;
@@ -727,6 +739,14 @@ export function precificarDemo(nick = null) {
   });
   linhas.sort((a, b) => (b.gold?.valor ?? -1) - (a.gold?.valor ?? -1) || (b.orb?.valor ?? -1) - (a.orb?.valor ?? -1) || b.nota - a.nota);
   return { ok: true, nick: nick ?? 'Treinador', linhas, total: linhas.length, mostrados: linhas.length, fora: { lendario: 1, inicial: 1, nivel: 14, nota: 22 }, monitor: true, fila: 3 };
+}
+
+export function explicarPrecoDemo(id, moeda = 'gold') {
+  const l = precificarDemo().linhas.find((x) => String(x.id) === String(id));
+  if (!l?.[moeda]?.sugestao) return { ok: false, erro: 'Ainda não há vendas lidas para explicar este preço.' };
+  const e = ESPECIES_DEMO.find((x) => x.speciesId === l.speciesId && x.shiny === l.shiny);
+  const vendas = vendasDoPreco({ nota: l.nota, nivel: l.nivel, extras: l.extras }, amostrasDaEspecieDemo(e, Date.now()), moeda);
+  return { ok: true, linha: l, moeda, vendas, total: vendas.length, porque: explicarPreco(l[moeda].sugestao, vendas, [Math.round(l[moeda].valor * 0.96)]) };
 }
 
 let compraAutoDemoConfig = null;

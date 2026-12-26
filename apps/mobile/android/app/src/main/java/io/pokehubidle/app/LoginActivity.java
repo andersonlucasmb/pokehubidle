@@ -2,11 +2,13 @@ package io.pokehubidle.app;
 
 import android.annotation.SuppressLint;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -31,6 +33,7 @@ public class LoginActivity extends AppCompatActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WebView web;
     private boolean terminou = false;
+    private boolean limpo = false;
 
     private final Runnable vigiar = new Runnable() {
         @Override
@@ -71,6 +74,7 @@ public class LoginActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        LimparSessao.cancelar();
         setTitle("Entrar no PokeIdle");
         web = new WebView(this);
         WebSettings s = web.getSettings();
@@ -78,11 +82,36 @@ public class LoginActivity extends AppCompatActivity {
         s.setDomStorageEnabled(true);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                return !LimparSessao.podeAbrir(req);
+            }
+
+            @Override
+            public void onPageStarted(WebView v, String url, Bitmap icone) {
+                setTitle(LimparSessao.titulo("Entrar", url));
+            }
+
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                if (limpo || url == null || !url.startsWith(LimparSessao.ORIGEM + "/")) return;
+                // Uma sessão que tenha sobrado de outra conta sai antes: aqui só entra quem você digitar agora.
+                limpo = true;
+                v.evaluateJavascript(LimparSessao.TIRAR, r -> {
+                    if (!"\"ok\"".equals(r)) {
+                        limpo = false;
+                        return;
+                    }
+                    LimparSessao.marcar(LoginActivity.this, false);
+                    v.loadUrl(SITE);
+                    handler.postDelayed(vigiar, 1500);
+                });
+            }
+        });
         web.setWebChromeClient(new WebChromeClient());
         setContentView(web);
-        web.loadUrl(SITE);
-        handler.postDelayed(vigiar, 1500);
+        web.loadUrl(LimparSessao.ORIGEM + "/terms"); // página leve do mesmo site, só para a limpeza; depois, o login
     }
 
     @Override

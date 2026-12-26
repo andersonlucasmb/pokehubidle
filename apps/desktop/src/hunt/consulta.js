@@ -119,6 +119,7 @@ export function pokemonParaMotor(p, especies, mod) {
     nome: primeiro(p, 'apelido', 'nickname') ?? esp.name,
     especie: esp.name,
     shiny: !!p.shiny,
+    potencia: Number(p.potencia) || null,
   };
 }
 
@@ -273,7 +274,7 @@ export class ConsultaDeHunt {
       const bx = xp.linhas?.[0] ?? null;
       const bo = ouro.linhas?.[0] ?? null;
       linhas.push({
-        id: m.id, nome: m.nome, especie: m.especie, nivel: m.level, shiny: !!m.shiny, tipos: xp.pokemon?.tipos ?? [],
+        id: m.id, nome: m.nome, especie: m.especie, nivel: m.level, shiny: !!m.shiny, potencia: m.potencia ?? null, tipos: xp.pokemon?.tipos ?? [],
         looktypes: [p.shiny ? p.lookShiny : null, p.looktype].map(Number).filter((x) => x > 1),
         ativo: m.id != null && m.id === ativo, equipe: p.slot != null, inicial: !!p.starter,
         melhorXp: bx ? { slug: bx.slug, nome: bx.nome, xpH: bx.xpH, abatesH: bx.abatesH, ouroH: bx.ouroH, umHit: !!bx.umHit } : null,

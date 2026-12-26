@@ -2,12 +2,26 @@
 
 O PokeHubIdle tem dois apps, cada um com a sua numeração:
 
-- [**PC** (Windows e Linux)](#pc): versão atual **1.7.0**
-- [**Celular** (Android)](#celular): versão atual **2.5.0**
+- [**PC** (Windows e Linux)](#pc): versão atual **1.8.0**
+- [**Celular** (Android)](#celular): versão atual **2.6.0**
 
 Para baixar, veja a página de [versões](https://github.com/andersonlucasmb/pokehubidle/releases). O mesmo texto aparece dentro dos apps, em **Novidades**.
 
 ## PC
+
+### [1.8.0](https://github.com/andersonlucasmb/pokehubidle/releases/tag/desktop-v1.8.0) · 26/12/2026
+
+- **Simulador de times (PvP):** monte o seu time e o do adversário e veja a sua chance no ranqueado, a melhor posição no tabuleiro e as trocas que mais ajudam. Fica em Sua conta. É uma estimativa e não muda nada no jogo.
+- **Mais segurança:** a tela do jogo não deixa mais nenhum resto da sua sessão no disco, no Windows o login novo da Twitch e da Kick fica cifrado, e as telas de login mostram o endereço do site.
+- As regras do jogo aparecem de novo para confirmar: agora falam também do risco de punição e das lives.
+- **P5:** quem tem potência 5 leva um selo com o número, ao lado do brilho do Shiny, no time, nas capturas, nos preços, no Mercado e no simulador. Em Capturas, o filtro Só P5 separa.
+- **Aviso novo:** Capturou um P5. Vem ligado no PC e no celular (Discord ou Telegram), e dá para desligar em Preferências > Avisos do Windows.
+- **Preço explicado:** em Mercado > Precificar meus pokémon, o botão Por quê? mostra as vendas parecidas num gráfico, três preços (vender rápido, sugerido e sem pressa) e se há um parecido mais barato à venda.
+- **Procurar:** aperte Ctrl K, ou a lupa da barra lateral, e abra qualquer tela, opção ou conta pelo nome. A janela da conta agora abre com Ctrl D.
+- **Atividade:** uma linha por canal mostra quantos pontos faltam para o próximo bônus e em quanto tempo. O aviso de bônus pronto não se repete mais na lista.
+- Limpou a Atividade sem querer? O botão Desfazer traz tudo de volta por 10 segundos.
+- O hub reabre no tamanho e no lugar em que você deixou, e nunca maior que a sua tela.
+- **Kick:** a gaveta do prêmio do dia que abre sozinha por cima do chat e da live agora se fecha. O prêmio continua lá para você pegar.
 
 ### [1.7.0](https://github.com/andersonlucasmb/pokehubidle/releases/tag/desktop-v1.7.0) · 25/12/2026
 
@@ -190,6 +204,15 @@ Para baixar, veja a página de [versões](https://github.com/andersonlucasmb/pok
 </details>
 
 ## Celular
+
+### [2.6.0](https://github.com/andersonlucasmb/pokehubidle/releases/tag/mobile-v2.6.0) · 26/12/2026
+
+- **Contas:** com duas ou mais, cada uma vira uma linha com o essencial, e as quatro cabem sem rolar a tela. Infos abre tudo da conta, e Jogo abre o jogo dela.
+- **Mais segurança:** tirar a conta principal apaga também o login da Twitch e da Kick, a sessão não sobra na tela do jogo, as telas de login mostram o endereço do site, e a tela bloqueada pode esconder os nicks.
+- **Backup:** o Reabastecer importado vem sempre desligado, e o arquivo não leva mais os nicks.
+- As regras do jogo aparecem de novo para confirmar: agora falam também do risco de punição e das lives.
+- **P5:** quem tem potência 5 leva um selo com o número, ao lado do brilho do Shiny, no cartão, nas capturas e em Meus pokémon para farm.
+- **Aviso novo:** Capturou um P5. Vem ligado, e dá para desligar em Ajustes > Avisos.
 
 ### [2.5.0](https://github.com/andersonlucasmb/pokehubidle/releases/tag/mobile-v2.5.0) · 25/12/2026
 

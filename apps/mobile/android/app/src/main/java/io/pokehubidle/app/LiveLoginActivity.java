@@ -1,9 +1,11 @@
 package io.pokehubidle.app;
 
 import android.annotation.SuppressLint;
+import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -37,7 +39,18 @@ public class LiveLoginActivity extends AppCompatActivity {
         cookies.setAcceptCookie(true);
         cookies.setAcceptThirdPartyCookies(web, true);
         this.cookies = cookies;
-        web.setWebViewClient(new WebViewClient());
+        final String titulo = String.valueOf(getTitle());
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                return !LimparSessao.podeAbrir(req);
+            }
+
+            @Override
+            public void onPageStarted(WebView v, String url, Bitmap icone) {
+                setTitle(LimparSessao.titulo(titulo, url)); // o endereço aparece: confira antes de digitar a senha
+            }
+        });
         web.setWebChromeClient(new WebChromeClient());
         setContentView(web);
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {

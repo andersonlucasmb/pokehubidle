@@ -56,6 +56,13 @@ export const MODULOS = {
   itemPreso: 'shared/item-preso.mjs',
 };
 
+// Só o simulador de times do PvP usa (PC): o tabuleiro, o Z-Move e as habilidades. O celular não baixa estes.
+export const MODULOS_PVP = {
+  tabuleiro: 'shared/pvp-tabuleiro.mjs',
+  zmove: 'shared/tm-elemental.mjs',
+  passivas: 'shared/pvp-passivas.mjs',
+};
+
 const CATALOGOS = {
   cr: { caminho: 'assets/creatures.json', opcional: false },
   novos: { caminho: 'assets/creatures-novos.json', opcional: true },
@@ -147,22 +154,22 @@ async function juntar(caminhoNoSite, ctx) {
 
 /**
  * Carrega os módulos e o catálogo. `armazem` guarda as cópias ({ ler(chave), gravar(chave, texto) }); `buscar` é o
- * fetch da plataforma; `novoMotor` é o motor do cercado (motor-js.js).
+ * fetch da plataforma; `novoMotor` é o motor do cercado (motor-js.js); `extras`: módulos a mais, todos opcionais.
  * Devolve { mod, especies, itens, recusados, faltando, carregadoEm, fechar() }.
  */
-export async function carregarJogo({ armazem, buscar = fetch, forcar = false, novoMotor, agora = Date.now() }) {
+export async function carregarJogo({ armazem, buscar = fetch, forcar = false, novoMotor, agora = Date.now(), extras = {} }) {
   const ctx = { armazem, buscar, forcar, agora, textos: new Map() };
   const faltando = []; // opcionais que não deu para baixar agora (sem rede): dá para tentar de novo
   const recusados = []; // o que a conferência não deixou rodar ou o cercado não conseguiu carregar
   const modulos = [];
-  for (const [chave, caminho] of Object.entries(MODULOS)) {
+  for (const [chave, caminho] of Object.entries({ ...MODULOS, ...extras })) {
     try {
       await juntar(caminho, ctx);
       modulos.push([chave, caminho]);
     } catch (erro) {
       if (erro.recusado) recusados.push(erro.message);
       else if (erro.status !== 404) faltando.push(caminho);
-      if (OPCIONAIS.has(chave) || erro.status === 404) continue;
+      if (OPCIONAIS.has(chave) || Object.hasOwn(extras, chave) || erro.status === 404) continue;
       throw erro;
     }
   }
@@ -179,8 +186,8 @@ export async function carregarJogo({ armazem, buscar = fetch, forcar = false, no
   }
   const cercado = await criarCercado({ novoMotor, textos: ctx.textos, modulos, fontes });
   for (const { chave, erro } of cercado.falhas) {
-    if (!OPCIONAIS.has(chave)) { cercado.fechar(); throw new Error(`${MODULOS[chave]}: ${erro}`); }
-    recusados.push(`${MODULOS[chave]}: não carregou no cercado (${erro})`);
+    if (!OPCIONAIS.has(chave) && !Object.hasOwn(extras, chave)) { cercado.fechar(); throw new Error(`${MODULOS[chave]}: ${erro}`); }
+    recusados.push(`${MODULOS[chave] ?? extras[chave]}: não carregou no cercado (${erro})`);
   }
   return { mod: cercado.mod, especies: cercado.especies, itens, recusados, faltando, carregadoEm: Date.now(), fechar: cercado.fechar };
 }

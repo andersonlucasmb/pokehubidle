@@ -57,6 +57,7 @@ import com.getcapacitor.annotation.PermissionCallback;
 )
 public class PokeHubPlugin extends Plugin {
 
+    private static final java.util.regex.Pattern SERVIDOR = java.util.regex.Pattern.compile("^wss://pokeidle\\.io(/|\\?|$)");
     private Cofre cofre;
     private Armazem armazem;
     private final OkHttpClient http = new OkHttpClient.Builder()
@@ -69,6 +70,7 @@ public class PokeHubPlugin extends Plugin {
         cofre = new Cofre(getContext());
         armazem = new Armazem(getContext());
         ConexoesService.criarCanais(getContext());
+        getActivity().runOnUiThread(() -> LimparSessao.seSobrou(getContext().getApplicationContext()));
         Conexoes.get(getContext()).setOuvinte(e -> notifyListeners("conexao", e));
     }
 
@@ -80,6 +82,11 @@ public class PokeHubPlugin extends Plugin {
         String url = call.getString("url");
         if (id == null || url == null) {
             call.reject("id e url são obrigatórios");
+            return;
+        }
+        // A sessão só vai para o servidor do jogo, por conexão cifrada.
+        if (!SERVIDOR.matcher(url).find()) {
+            call.reject("endereço recusado");
             return;
         }
         Long pingMs = call.getLong("pingMs", 0L);
@@ -414,11 +421,13 @@ public class PokeHubPlugin extends Plugin {
             .setContentText(texto)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(texto))
             .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(ConexoesService.semDetalhes(ctx, ConexoesService.CANAL_AVISOS, "Aviso de uma conta"))
             .setContentIntent(pi);
         // Verificação de humano (1.2): botão "Ver o jogo" que abre a tela do jogo daquela conta. Quem confirma é você.
         String verJogo = call.getString("verJogo", "");
         if (verJogo != null && verJogo.matches("[\\w.-]{1,40}")) {
-            Intent jogo = new Intent(ctx, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_VER_JOGO, verJogo);
+            Intent jogo = new Intent(ctx, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_VER_JOGO, verJogo).putExtra(MainActivity.EXTRA_CODIGO, MainActivity.codigo(ctx));
             PendingIntent pj = PendingIntent.getActivity(ctx, 4000 + (verJogo.hashCode() & 0xfff), jogo, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             b.addAction(0, "Ver o jogo", pj).setContentIntent(pj).setPriority(NotificationCompat.PRIORITY_HIGH);
         }
@@ -698,13 +707,15 @@ public class PokeHubPlugin extends Plugin {
     @PluginMethod
     public void livesApagarPerfil(PluginCall call) {
         String perfil = call.getString("perfil", "");
-        if (!LivesNativas.perfilValido(perfil)) {
+        boolean principal = perfil == null || perfil.isEmpty(); // vazio: a conta principal, dos cookies de sempre
+        if (!principal && !LivesNativas.perfilValido(perfil)) {
             call.reject("conta inválida");
             return;
         }
         getActivity().runOnUiThread(() -> {
             try {
-                LivesNativas.apagarPerfil(perfil);
+                if (principal) LivesNativas.apagarPrincipal();
+                else LivesNativas.apagarPerfil(perfil);
                 call.resolve();
             } catch (RuntimeException erro) {
                 call.reject("o login ainda está em uso: feche o app e tire a conta de novo");

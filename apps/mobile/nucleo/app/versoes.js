@@ -13,6 +13,17 @@ export const PAGINA_VERSOES = 'https://github.com/andersonlucasmb/pokehubidle/re
 // A mais nova primeiro. Toda versão do package.json precisa estar aqui (um teste confere).
 export const NOVIDADES_APP = [
   {
+    versao: '2.6.0', data: '2026-12-26',
+    itens: [
+      'Contas: com duas ou mais, cada uma vira uma linha com o essencial, e as quatro cabem sem rolar a tela. Infos abre tudo da conta, e Jogo abre o jogo dela.',
+      'Mais segurança: tirar a conta principal apaga também o login da Twitch e da Kick, a sessão não sobra na tela do jogo, as telas de login mostram o endereço do site, e a tela bloqueada pode esconder os nicks.',
+      'Backup: o Reabastecer importado vem sempre desligado, e o arquivo não leva mais os nicks.',
+      'As regras do jogo aparecem de novo para confirmar: agora falam também do risco de punição e das lives.',
+      'P5: quem tem potência 5 leva um selo com o número, ao lado do brilho do Shiny, no cartão, nas capturas e em Meus pokémon para farm.',
+      'Aviso novo: Capturou um P5. Vem ligado, e dá para desligar em Ajustes > Avisos.',
+    ],
+  },
+  {
     versao: '2.5.0', data: '2026-12-25',
     itens: [
       'Temas novos: Selva, verde de mata, e Savana, amarelo de sol. Ficam em Ajustes > Aparência.',

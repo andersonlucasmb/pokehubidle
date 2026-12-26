@@ -33,6 +33,7 @@ export const TIPOS_AVISO = [
   ['prey', 'Prey: cartela grátis do dia (às 18:00)'],
   ['passe', 'Passe de Batalha: resgate do dia'],
   ['shiny', 'Shiny apareceu ou foi capturado'],
+  ['p5', 'Capturou um P5'],
   ['drop', 'Drop raro'],
   ['desmaio', 'Seu pokémon desmaiou'],
   ['melhorHunt', 'Hunt melhor que a de agora'],
@@ -46,7 +47,9 @@ export const TIPOS_AVISO = [
 ];
 // Quais avisos de venda: dos dois tipos, só em gemas ou só em ouro.
 // Os que vão para o Discord quando você liga ele (dá para mudar cada um).
-const DISCORD_PADRAO = new Set(['conta', 'vpn', 'lives', 'shiny', 'drop', 'venda', 'compra', 'mensagem', 'voto', 'objetivos']);
+const DISCORD_PADRAO = new Set(['conta', 'vpn', 'lives', 'shiny', 'p5', 'drop', 'venda', 'compra', 'mensagem', 'voto', 'objetivos']);
+// Um aviso pode valer por dois tipos (um shiny P5): sai se um deles estiver ligado.
+export const tipoLigado = (aviso, tipos) => tipos?.[aviso.tipo] !== false || (!!aviso.tambem && tipos?.[aviso.tambem] !== false);
 export const MOEDAS_VENDA = ['ambas', 'gemas', 'ouro'];
 
 export const PREFS_PADRAO = Object.freeze({

@@ -1,4 +1,4 @@
-/* global $, esc, inteiro, dec, compacto, segundos, tabela, trocarHTML, aplicarMedidas, dados, contaAtual, TIPO_PT, icPkFluido, icShiny, ltDoNome, abrirDialogo */
+/* global $, esc, inteiro, dec, compacto, segundos, tabela, trocarHTML, aplicarMedidas, dados, contaAtual, TIPO_PT, icPkFluido, icShiny, icP5, ehP5, ltDoNome, abrirDialogo */
 // Simulador de pokémon: status e poder em qualquer nível, na caça (PvE), no ginásio e PvP ranqueado e na Guerra de Guildas.
 // Você mexe na ficha à esquerda e o resultado muda na hora. Quem faz a conta é o processo principal (src/simulador.js).
 (() => {
@@ -66,7 +66,7 @@
   const campo = (nome, valor, rotulo, extra = '') => `<label class="pd-campo"><span>${rotulo}</span><input type="text" inputmode="numeric" data-campo="${nome}" value="${esc(valor)}" autocomplete="off"${extra}></label>`;
   function desenharFicha() {
     const f = resposta.ficha;
-    const opcao = (p) => `<option value="${esc(p.id)}" translate="no">${esc(p.nome)} nv ${inteiro(p.nivel)}${p.shiny ? ' ✨' : ''}</option>`;
+    const opcao = (p) => `<option value="${esc(p.id)}" translate="no">${esc(p.nome)} nv ${inteiro(p.nivel)}${p.shiny ? ' ✨' : ''}${ehP5(p) ? ' P5' : ''}</option>`;
     const grupo = (nome, itens) => (itens.length ? `<optgroup label="${nome}">${itens.map(opcao).join('')}</optgroup>` : '');
     const daEquipe = lista.pokemons.filter((p) => p.papel);
     const outros = lista.pokemons.filter((p) => !p.papel);
@@ -136,7 +136,7 @@
   function cartoes() {
     const { antes, depois, mudou } = resposta;
     return `<div class="pd-topo">
-      <div class="pd-retrato">${icPkFluido([...(depois.looktypes ?? []), ltDoNome(depois.nome)])}${resposta.ficha.shiny ? icShiny() : ''}</div>
+      <div class="pd-retrato">${icPkFluido([...(depois.looktypes ?? []), ltDoNome(depois.nome)])}${resposta.ficha.shiny ? icShiny() : ''}${ehP5(resposta.ficha) ? icP5() : ''}</div>
       <div class="pd-nome"><b translate="no">${esc(depois.nome)}</b><span>nível ${inteiro(depois.nivel)} <small>${depois.tipos.map((t) => `<span>${tipo(t)}</span>`).join(' / ')}</small></span>
         <span>nota <b>${dec(depois.nota)}</b> · poder no cartão <b>${inteiro(depois.poderDoCartao)}</b>${mudou ? ` ${variacao(mais(depois.poderDoCartao, antes.poderDoCartao))}` : ''}</span></div>
     </div>
@@ -181,7 +181,7 @@
     },
     duelo() {
       const d = resposta.duelo;
-      const op = lista.pokemons.filter((p) => String(p.id) !== String(quem.id)).map((p) => `<option value="${esc(p.id)}" translate="no">${esc(p.nome)} nv ${inteiro(p.nivel)}${p.shiny ? ' ✨' : ''}</option>`).join('');
+      const op = lista.pokemons.filter((p) => String(p.id) !== String(quem.id)).map((p) => `<option value="${esc(p.id)}" translate="no">${esc(p.nome)} nv ${inteiro(p.nivel)}${p.shiny ? ' ✨' : ''}${ehP5(p) ? ' P5' : ''}</option>`).join('');
       const lado = (x, nome) => `<div><span class="rotulo">${esc(nome)}</span><b>${chance(x.pct)}</b><span class="rotulo">poder ${compacto(x.poder)} · ${nomeDoGolpe(x.golpe)}${x.vantagem != null && x.vantagem !== 1 ? ` ×${dec(x.vantagem)}` : ''}</span></div>`;
       return `<label class="caca-campo pd-rival">Contra <select id="pd-rival"><option value="">escolha um pokémon seu</option>${op}</select></label>
       ${d ? `<div class="caca-resumo pd-duelo">${lado(d.voce, resposta.depois.nome)}${lado(d.rival, d.rival.nome)}</div><div class="pd-placar" aria-hidden="true"><i data-largura="${(d.voce.pct * 100).toFixed(1)}"></i></div>${d.comTipos ? '' : '<p class="caca-nota fica">Sem a tabela de tipos do jogo nesta conexão: a vantagem de tipo ficou de fora.</p>'}` : '<div class="caca-estado">Escolha o rival para ver a chance de cada um.</div>'}

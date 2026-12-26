@@ -5,6 +5,7 @@
 
 import { BrowserWindow, WebContentsView } from 'electron';
 import { tokenDaConta } from './ipc-seguro.js';
+import { segura } from './voto-janela.js';
 import { ZOOM_MIN, chavesDoModo, zoomDoQuadro } from '../src/tela-do-jogo.js';
 
 const ORIGEM = 'https://pokeidle.io';
@@ -21,17 +22,44 @@ const LER_SESSAO = `(() => {
 // Termos (seção 8) o vínculo da Kick não se desfaz: por isso a tela do jogo de outra conta não abre essas páginas.
 export const VINCULO_LIVES = ['https://id.twitch.tv/oauth2/*', 'https://id.kick.com/oauth/*'];
 
-const segura = (texto) => String(texto).replace(/[^\w-]/g, '').slice(0, 40) || 'conta';
-// Partição (cookies e dados do site) da tela do jogo de cada conta.
-export const particaoDoJogo = (nick) => `persist:jogo-${segura(nick)}`;
+// Partição (cookies e dados do site) da tela do jogo de cada conta. Fica só na memória (sem "persist:"): a página do jogo
+// guarda a sessão nela sem cifrar, e assim nada disso vai para o disco. O que é seu (as opções da tela) volta por PREFIXO.
+export const particaoDoJogo = (nick) => `jogo-${segura(nick)}`;
+// Pastas que as versões até a 1.7 deixavam no disco, com restos da sessão: o hub apaga ao abrir.
+export const PARTICAO_ANTIGA = /^(?:jogo-.+|pokeidle-entrada)$/i;
+// Opções da tela do jogo (som, economia, painéis) que voltam na próxima abertura. Só estas; a sessão nunca.
+const PREFIXO = 'cfg-';
+const LER_OPCOES = `(() => {
+  try {
+    if (location.origin !== '${ORIGEM}') return null;
+    return Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith('${PREFIXO}')).map((k) => [k, localStorage.getItem(k)]));
+  } catch { return null; }
+})()`;
+/** Só opções de verdade: nome conhecido, texto curto e poucas. */
+export function opcoesDaTela(o) {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return {};
+  return Object.fromEntries(Object.entries(o).filter(([k, v]) => /^cfg-[\w-]{1,60}$/.test(k) && typeof v === 'string' && v.length <= 500).slice(0, 100));
+}
+/** O título com o endereço do site aberto, para dar para conferir onde se está digitando a senha. */
+export function mostrarEndereco(janela, base) {
+  const wc = janela.webContents;
+  const por = () => { try { janela.setTitle(`${base} · ${new URL(wc.getURL()).host}`); } catch { janela.setTitle(base); } };
+  janela.on('page-title-updated', (e) => { e.preventDefault(); por(); });
+  wc.on('did-navigate', por);
+  wc.on('will-navigate', (e, url) => { if (!/^https:\/\//i.test(url)) e.preventDefault(); });
+}
 
-export function entrarNoPokeIdle(pai) {
+// `dispositivo`: o número deste PC que as suas contas já usam. Sem ele, cada conta nova pareceria vir de outro aparelho.
+export function entrarNoPokeIdle(pai, { dispositivo = null } = {}) {
   return new Promise((resolve, reject) => {
     const janela = new BrowserWindow({
       parent: pai, modal: false, width: 1100, height: 780, title: 'Entrar no PokeIdle',
       autoHideMenuBar: true, backgroundColor: '#0f1326',
-      webPreferences: { partition: 'persist:pokeidle-entrada', sandbox: true, contextIsolation: true },
+      webPreferences: { partition: 'pokeidle-entrada', sandbox: true, contextIsolation: true, spellcheck: false },
     });
+    mostrarEndereco(janela, 'Entrar no PokeIdle');
+    janela.webContents.setWindowOpenHandler(({ url }) => ({ action: /^(https:\/\/|about:blank$)/i.test(url) ? 'allow' : 'deny' }));
+    janela.webContents.on('did-create-window', (nova) => mostrarEndereco(nova, 'PokeIdle'));
     let terminou = false;
     const vigia = setInterval(async () => {
       if (janela.isDestroyed()) return;
@@ -51,7 +79,14 @@ export function entrarNoPokeIdle(pai) {
       clearInterval(vigia);
       if (!terminou) reject(new Error('Janela fechada antes do login.'));
     });
-    janela.loadURL(`${ORIGEM}/app`);
+    const abrir = async () => {
+      if (dispositivo) {
+        await janela.loadURL(`${ORIGEM}/terms`); // página leve do mesmo site, só para gravar o número do aparelho
+        await janela.webContents.executeJavaScript(`if (location.origin === '${ORIGEM}') localStorage.setItem('id-dispositivo', ${JSON.stringify(String(dispositivo))})`, true);
+      }
+      await janela.loadURL(`${ORIGEM}/app`);
+    };
+    abrir().catch(() => { if (!janela.isDestroyed()) janela.loadURL(`${ORIGEM}/app`).catch(() => {}); });
   });
 }
 
@@ -102,7 +137,7 @@ export class VisorDoJogo {
     if (this.telas.has(nick)) return;
     if (!quadro) this.zoom = this.zoomPadrao;
     const view = new WebContentsView({
-      webPreferences: { partition: particaoDoJogo(nick), sandbox: true, contextIsolation: true, backgroundThrottling: false },
+      webPreferences: { partition: particaoDoJogo(nick), sandbox: true, contextIsolation: true, backgroundThrottling: false, spellcheck: false },
     });
     const tela = { nick, view, limites: null, quadro };
     this.telas.set(nick, tela);
@@ -131,6 +166,7 @@ export class VisorDoJogo {
     });
     // Janelas que a tela abre (entrar com Twitch/Kick): só páginas https.
     view.webContents.setWindowOpenHandler(({ url }) => ({ action: /^(https:\/\/|about:blank$)/i.test(url) ? 'allow' : 'deny' }));
+    view.webContents.on('did-create-window', (nova) => mostrarEndereco(nova, nick));
     view.webContents.on('will-navigate', (e, url) => { if (!/^https:\/\//i.test(url)) e.preventDefault(); });
     view.setBackgroundColor('#E4E8CF');
     // Nasce escondida: só aparece quando a página disser o lugar dela.
@@ -142,7 +178,9 @@ export class VisorDoJogo {
     await view.webContents.loadURL(`${ORIGEM}/terms`);
     // A sessão só é escrita se a página for mesmo a do jogo (sem redirecionamento para fora).
     if (new URL(view.webContents.getURL()).origin !== ORIGEM) { await this.fechar(nick); throw new Error('a página do jogo não abriu no endereço certo'); }
+    const opcoes = opcoesDaTela(this.lerOpcoes?.(nick));
     await view.webContents.executeJavaScript(
+      `for (const [k, v] of Object.entries(${JSON.stringify(opcoes)})) localStorage.setItem(k, v);` +
       `localStorage.setItem('sessao', ${JSON.stringify(JSON.stringify({ nick, token }))});` +
       `localStorage.setItem('id-dispositivo', ${JSON.stringify(dispositivo)});` + chavesDoModo(modo) + ' true', true);
     // O zoom vale a cada página que carregar.
@@ -234,6 +272,8 @@ export class VisorDoJogo {
     try {
       view.setVisible(false);
       s = await view.webContents.executeJavaScript(LER_SESSAO, true);
+      const opcoes = opcoesDaTela(await view.webContents.executeJavaScript(LER_OPCOES, true));
+      if (Object.keys(opcoes).length) this.guardarOpcoes?.(nick, opcoes);
       await view.webContents.executeJavaScript("localStorage.removeItem('sessao')", true);
     } catch { /* página fechada */ }
     if (!this.janela.isDestroyed()) this.janela.contentView.removeChildView(view);

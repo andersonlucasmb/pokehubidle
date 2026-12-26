@@ -1,11 +1,11 @@
 // App desktop do hub: o núcleo (contas sem navegador, Guardião) roda aqui,
 // e a janela mostra a telinha de cada conta, as lives e o registro do Guardião.
 
-import { app, BrowserWindow, clipboard, dialog, ipcMain as ipcDoElectron, net, powerMonitor, powerSaveBlocker, safeStorage, session, shell, webContents } from 'electron';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { app, BrowserWindow, clipboard, dialog, ipcMain as ipcDoElectron, net, powerMonitor, powerSaveBlocker, safeStorage, screen, session, shell, webContents } from 'electron';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { atualizarToken, cifrar, decifrar, lerContas, removerConta, salvarConta, usarChaveiroDoSistema } from '../src/cofre.js';
+import { POWERSHELL, atualizarToken, cifrar, decifrar, lerContas, removerConta, salvarConta, usarChaveiroDoSistema } from '../src/cofre.js';
 import { arch, cpus, freemem, networkInterfaces, release, totalmem, type as tipoDoSistema } from 'node:os';
 import { execFile } from 'node:child_process';
 import { NOVIDADES, novidadesAoAbrir } from '../src/novidades.js';
@@ -14,7 +14,7 @@ import { diaLocal, pontosDeHoje, resumoDoPeriodo } from '../src/pontos-dia.js';
 import { SUGESTOES, VIRADAS, condicoesDeObjetivos, marcar as marcarObjetivo, normalizarObjetivos, quadroDeObjetivos } from '../src/objetivos.js';
 import { EnvioDiscord, mascararWebhook, webhookValido } from '../src/discord.js';
 import { EnvioTelegram, chatValido, mascararToken, tokenValido } from '../src/telegram.js';
-import { anotarAtividade, naoVistos, naoVistosPorConta, nickDoAviso, normalizarAtividade, verConta } from '../src/atividade.js';
+import { MAX_ATIVIDADE, anotarAtividade, naoVistos, naoVistosPorConta, nickDoAviso, normalizarAtividade, verConta } from '../src/atividade.js';
 import { PARTES, anotarAmostra, cpuDoSistema, porParte } from '../src/monitor.js';
 import { condicoesDoVoto, lerVoto, precisaConsultarVoto, situacaoDoVoto } from '../src/voto.js';
 import { JanelasDoVoto, particaoDoVoto } from './voto-janela.js';
@@ -23,7 +23,7 @@ import { anotarDeltas, anotarStatus, comparativoDasContas, deltaDasMetricas, nor
 import { PasseAuto, avisoDoResgate, condicoesDoPremium, situacaoDoPasse, textoDoPremio } from '../src/passe-auto.js';
 import { VoltaAposDesmaio } from '../src/volta-hunt.js';
 import {
-  amostrasDaTabela, avaliarAnuncios, avaliarPokemon, catalogoDeItens, custoDaCura, ganhoPorNiveis, lootDaSessao, nivelNoPvp,
+  amostrasDaTabela, avaliarAnuncios, avaliarPokemon, catalogoDeItens, custoDaCura, ganhoPorNiveis, lootDaSessao, nivelNoPvp, vendasDoPreco,
   liquidoDaVenda, ofertasParaAviso, opcoesDeEvolucao, valorDaBolsa,
 } from '../src/avaliacao.js';
 import { PASTA_DADOS, carregarConfig } from '../src/config.js';
@@ -42,8 +42,8 @@ import { conferirMudanca, estadoAutomacoes, pacoteAutoSet, pedidoParaCopiar } fr
 import { APOIO, codigoPix } from '../src/pix.js';
 import { CONFIG_PADRAO as MERCADO_PADRAO, PRECO_PISO, anunciosNoPiso, descontos, linhasDoMercado, normalizarConfig as normalizarMercado, situacaoObservado } from '../src/mercado.js';
 import { avisosDeBloqueio, conferirPendente, CONFIG_PADRAO, FALHAS_PARA_DESLIGAR, diaDe, estoqueDe, normalizarConfig, opcoesDeCompra, planejar, precoDe, projecaoDoDia, validarRegras, regrasDaConta } from '../src/reabastecer.js';
-import { PREFS_PADRAO, TIPOS_AVISO, Vigia, condicoesDaVitrine, condicoesDoHub, normalizarPrefs } from '../src/avisos.js';
-import { AvisosDeEventos, avisoDeHuntMelhor, avisoDeMensagem, huntsLiberadas } from '../src/avisos-eventos.js';
+import { PREFS_PADRAO, TIPOS_AVISO, Vigia, condicoesDaVitrine, condicoesDoHub, normalizarPrefs, tipoLigado } from '../src/avisos.js';
+import { AvisosDeEventos, avisoDeHuntMelhor, avisoDeMensagem, ehP5, huntsLiberadas } from '../src/avisos-eventos.js';
 import { GRUPOS_DROP, catalogoDeDropsRaros } from '../src/drops-raros.js';
 import { tetoDaConta } from '../src/teto.js';
 import { dadosDoCartao } from '../src/cartao.js';
@@ -57,15 +57,19 @@ import { Galeria } from '../src/galeria.js';
 import { escreverSeguro } from '../src/arquivos.js';
 import { AbatesParados, definirMeta, normalizarMetas, progressoDaMeta, proximaHunt, resumoDoBonusXp } from '../src/painel-extras.js';
 import { COMANDO_WINDOWS, adaptadoresDoLinux, adaptadoresDoWindows, avaliarVpn, textoDoAvisoVpn } from '../src/vpn.js';
-import { extrasDoPokemon, precoParaReceber, simularAnuncio, sugestaoDeAnuncio, tendenciaDaEspecie, valorDosExtras } from '../src/precificador.js';
+import { explicarPreco, extrasDoPokemon, precoParaReceber, simularAnuncio, sugestaoDeAnuncio, tendenciaDaEspecie, valorDosExtras } from '../src/precificador.js';
 import { CompraAutomatica, nomeDaRegra } from '../src/compra-automatica.js';
 import { avisoDaCompra, ESPERA_COTACAO_MS, RegistroDeCompras, TEXTO_ESTADO, ehContaSua, normalizarCotacao, pedidoDeCotacao, pedidoDoAnuncio, pedidoDoLote } from '../src/compras.js';
 import { LINK_DISCORD, RegistroDiscord, TEXTO_SITUACAO, codigoValido, ehAvisoDoDiscord, normalizarCodigo } from '../src/resgate-discord.js';
 import { Bandeja, notificar } from './bandeja.js';
 import { listaDeEspecies, simular } from '../src/simulador.js';
+import { CAPRICHOS, MAX_TIME, simularTimes } from '../src/pvp.js';
+import { lerLugar, lugarDaJanela } from '../src/janela-lugar.js';
+import { Desfazer, VOLTA_MS } from '../src/desfazer.js';
+import { juntarBonus, linhasDeEspera } from '../src/espera-pontos.js';
 import { ipcConferido, negarPermissoes } from './ipc-seguro.js';
 import { ImagensDoJogo, registrarEsquema } from './imagens.js';
-import { VisorDoJogo, entrarNoPokeIdle, particaoDoJogo } from './jogo.js';
+import { PARTICAO_ANTIGA, VisorDoJogo, entrarNoPokeIdle, opcoesDaTela, particaoDoJogo } from './jogo.js';
 import { Lives, particaoDe as particaoDasLives } from './lives.js';
 import { Atualizacao, lerPacote, repositorioDoGitHub } from './atualizacao.js';
 
@@ -133,6 +137,8 @@ const ehDaJanela = (w, e) => !!w && !w.isDestroyed() && e.sender === w.webConten
 const ipcMain = ipcConferido(ipcDoElectron, (canal, e) => ehDaJanela(DO_FLUTUANTE.has(canal) ? flutuante : janela, e), (canal) => log(`Pedido recusado: ${canal} não veio da janela do hub`));
 // Vale para toda partição criada a partir daqui (jogo, voto, Twitch e Kick de cada conta).
 app.on('session-created', negarPermissoes);
+// Sem o corretor ortográfico do navegador: ele baixaria dicionários do Google, e o hub não fala com ninguém à toa.
+app.on('session-created', (s) => s.setSpellCheckerEnabled(false));
 let lives = null;
 const LINK_INDICACAO = 'https://pokeidle.io/?ref=HAJ4EJQ';
 let atualizacao = null;
@@ -259,18 +265,38 @@ async function conferirHuntMelhor(nick, s) {
   if (aviso && !huntsAvisadas.has(aviso.chave)) { huntsAvisadas.add(aviso.chave); mostrarAviso(aviso); }
 }
 
+// A janela reabre no lugar e no tamanho em que você a deixou (src/janela-lugar.js).
+const ARQUIVO_JANELA = join(PASTA_DADOS, 'janela.json');
+const ARQUIVO_TELA_DO_JOGO = join(PASTA_DADOS, 'tela-do-jogo.json'); // opções da tela do jogo de cada conta (sem sessão)
+const COM_DIAGNOSTICO = !app.isPackaged || process.env.HUB_DIAGNOSTICO === '1';
+function guardarLugarDaJanela() {
+  if (!janela || janela.isDestroyed() || modoDemo || janela.isFullScreen()) return;
+  const lugar = lerLugar({ ...janela.getNormalBounds(), maximizada: janela.isMaximized() });
+  if (lugar) try { escreverSeguro(ARQUIVO_JANELA, JSON.stringify(lugar)); } catch { /* sem disco */ }
+}
+function telasDoPc() {
+  const principal = screen.getPrimaryDisplay();
+  return [principal, ...screen.getAllDisplays().filter((d) => d.id !== principal.id)].map((d) => d.workArea);
+}
+
 function criarJanela() {
+  const { maximizada, ...lugar } = lugarDaJanela(modoDemo ? null : lerJsonDe(ARQUIVO_JANELA, null), telasDoPc());
   janela = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 660, minHeight: 660,
+    ...lugar, minWidth: 660, minHeight: 660,
     title: 'PokeHubIdle', backgroundColor: '#1c2a72', autoHideMenuBar: true, show: false,
-    webPreferences: { preload: join(AQUI, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false },
+    webPreferences: { preload: join(AQUI, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false },
   });
   janela.once('ready-to-show', () => {
     // Aberto pelo Windows ao ligar o PC: começa minimizado (as lives tocam normalmente), sem roubar a tela.
-    if (naBandeja) { janela.showInactive(); janela.minimize(); } else janela.show();
+    if (naBandeja) { janela.showInactive(); janela.minimize(); } else if (maximizada) janela.maximize(); else janela.show();
   });
+  let esperaDoLugar = null;
+  const mudou = () => { clearTimeout(esperaDoLugar); esperaDoLugar = setTimeout(guardarLugarDaJanela, 800); };
+  for (const e of ['resize', 'move', 'maximize', 'unmaximize']) janela.on(e, mudou);
   // Fechar no X: o hub continua rodando no ícone perto do relógio (se a opção estiver ligada).
   janela.on('close', (e) => {
+    clearTimeout(esperaDoLugar);
+    guardarLugarDaJanela();
     if (saindo || !bandeja || !prefs.bandeja.fecharParaBandeja || modoDemo) return;
     e.preventDefault();
     janela.hide();
@@ -369,7 +395,7 @@ function iniciarNucleo() {
     if (evento?.k === 'ovoChocou') {
       const pk = evento.pokemon ?? {};
       log(`${nick}: o ovo chocou: ${pk.shiny ? 'Shiny ' : ''}${pk.nome ?? 'pokémon'} (nível ${pk.level ?? '?'}, P${pk.potencia ?? '?'})`);
-      if (pk.shiny) mostrarAviso({ tipo: 'shiny', titulo: `${nick}: Shiny ${pk.nome ?? ''} saiu do ovo!`, texto: `Chocou na chocadeira (nível ${pk.level ?? '?'}, P${pk.potencia ?? '?'}).`, alvo: 'hub', imagem: { pokemon: [pk.lookShiny, pk.looktype].map(Number).filter((x) => x > 1), nome: pk.nome ?? null } });
+      if (pk.shiny || ehP5(pk)) mostrarAviso({ tipo: pk.shiny ? 'shiny' : 'p5', titulo: `${nick}: ${pk.shiny ? 'Shiny' : 'P5'} ${pk.nome ?? ''} saiu do ovo!`, texto: `Chocou na chocadeira (nível ${pk.level ?? '?'}, P${pk.potencia ?? '?'}).`, alvo: 'hub', imagem: { pokemon: [pk.lookShiny, pk.looktype].map(Number).filter((x) => x > 1), nome: pk.nome ?? null } });
     }
     if (evento?.k === 'xpPerdido' && Number(evento.qtd) > 0) log(`${nick}: perdeu ${Number(evento.qtd).toLocaleString('pt-BR')} de XP do treinador no nocaute`);
     // Shiny, drop raro e desmaio avisam na hora.
@@ -405,7 +431,7 @@ function resumirEvento(e) {
       ? { tipo: 'abate', nome: e.nome ?? null, xp: e.xpTreinador ?? e.xp ?? 0, ouro: e.ouro ?? 0, raro: (e.drops ?? []).some((d) => [70000, 70011, 70012, 70013].includes(Number(d.itemId))) }
       : { tipo: 'desmaio' };
     case 'bola': return { tipo: 'bola', shiny: !!e.shiny, sucesso: !!e.sucesso };
-    case 'capturado': return { tipo: 'captura', nome: e.pokemon?.nome ?? null, nivel: e.pokemon?.level ?? null, qualidade: e.pokemon?.quality ?? null, shiny: !!e.pokemon?.shiny };
+    case 'capturado': return { tipo: 'captura', nome: e.pokemon?.nome ?? null, nivel: e.pokemon?.level ?? null, qualidade: e.pokemon?.quality ?? null, shiny: !!e.pokemon?.shiny, p5: ehP5(e.pokemon) };
     case 'fugiu': return { tipo: 'fugiu', nome: e.nome ?? null };
     case 'levelup': return { tipo: 'nivel', nivel: e.nivel ?? e.level ?? null };
     case 'evolucao': return { tipo: 'evolucao', nome: e.nome ?? null };
@@ -1326,7 +1352,7 @@ function timeNoPvp(conta) {
     .filter((p) => p.slot != null)
     .sort((a, b) => Number(a.slot) - Number(b.slot))
     .slice(0, 6)
-    .map((p) => ({ nome: p.nome ?? `#${p.speciesId}`, nivel: Number(p.level) || 1, shiny: !!p.shiny, ...nivelNoPvp(p.level, mod), mais100: ganhoPorNiveis(p.level, 100, mod) }));
+    .map((p) => ({ nome: p.nome ?? `#${p.speciesId}`, nivel: Number(p.level) || 1, shiny: !!p.shiny, potencia: Number(p.potencia) || null, ...nivelNoPvp(p.level, mod), mais100: ganhoPorNiveis(p.level, 100, mod) }));
 }
 
 // ---------- depois de desmaiar: curar no Centro e voltar para a mesma hunt ----------
@@ -1707,7 +1733,7 @@ let vpnConferidaEm = 0;
 let vpnAvisadaEm = 0;
 let vpnAvisadaNomes = '';
 const executar = (cmd, args) => new Promise((ok) => {
-  execFile(cmd, args, { windowsHide: true, timeout: 15_000, maxBuffer: 1_000_000 }, (erro, saida) => ok(erro ? null : String(saida)));
+  execFile(cmd === 'powershell.exe' ? POWERSHELL : cmd, args, { windowsHide: true, timeout: 15_000, maxBuffer: 1_000_000 }, (erro, saida) => ok(erro ? null : String(saida)));
 });
 async function lerRedeParaVpn() {
   let adaptadores = [];
@@ -1751,7 +1777,7 @@ async function conferirVpn(motivo = 'rodada', { forcar = false } = {}) {
 const avisoParaLog = (a) => (a.tipo === 'mensagem' ? `${String(a.titulo).split(':')[0]}: mensagem recebida` : `${a.titulo}${a.texto ? ` — ${a.texto}` : ''}`);
 function mostrarAviso(aviso, { forcar = false } = {}) {
   if (!forcar) {
-    if (!prefs.avisos.ligado || prefs.avisos.tipos[aviso.tipo] === false) return null;
+    if (!prefs.avisos.ligado || !tipoLigado(aviso, prefs.avisos.tipos)) return null;
     // Venda: só a moeda escolhida (as duas, só gemas ou só ouro).
     if (aviso.tipo === 'venda' && aviso.moeda && prefs.avisos.vendaMoeda !== 'ambas' && prefs.avisos.vendaMoeda !== aviso.moeda) return null;
     // Atividade: guarda todo aviso de um tipo ligado, mesmo os que não viram notificação (hub na tela).
@@ -1767,7 +1793,7 @@ function mostrarAviso(aviso, { forcar = false } = {}) {
   // Discord e Telegram: os tipos marcados na coluna "Celular" (com o webhook ou o bot salvo), com o ícone do jogo.
   const paraDiscord = !forcar && prefs.avisos.discord.ligado && envioDiscord;
   const paraTelegram = !forcar && prefs.avisos.telegram?.ligado && envioTelegram;
-  if ((paraDiscord || paraTelegram) && prefs.avisos.discord.tipos[aviso.tipo]) {
+  if ((paraDiscord || paraTelegram) && tipoLigado(aviso, prefs.avisos.discord.tipos)) {
     const em = Date.now();
     imagemDoAviso(aviso).catch(() => null).then((imagem) => {
       const url = paraDiscord ? lerWebhook() : null;
@@ -2010,6 +2036,7 @@ async function atualizarJanela() {
     online: modoDemo ? { online: 1834, em: Date.now() } : online,
     onlineUnicos,
     lives: modoDemo ? painel.lives.map((l, i) => ({ ...l, sub: !!l.canal && (lives?.subs[l.plataforma] ?? []).includes(l.canal), video: lives ? lives.videoVisivel(lives.lugares[i]) : true, verVideo: !!lives?.lugares[i]?.verVideo, qualidadeKick: l.plataforma === 'kick' ? '160p30' : null })) : livesComResgate(),
+    esperaPontos: linhasDeEspera(modoDemo ? painel.lives : livesComResgate()),
     livesSubs: lives?.subs ?? { twitch: [], kick: [] },
     cartaoCampos: prefs.cartao.campos,
     cartaoEstilo: prefs.cartao.estilo,
@@ -2107,7 +2134,7 @@ function abrirFlutuante() {
     ...tam, x: prefs.flutuante.x ?? undefined, y: prefs.flutuante.y ?? undefined,
     frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, show: false,
     title: 'Relatório do PokeHubIdle', backgroundColor: '#1c2a72',
-    webPreferences: { preload: join(AQUI, 'preload-flutuante.cjs'), sandbox: true, contextIsolation: true },
+    webPreferences: { preload: join(AQUI, 'preload-flutuante.cjs'), sandbox: true, contextIsolation: true, spellcheck: false },
   });
   flutuante.setAlwaysOnTop(true, 'floating');
   flutuante.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -2152,7 +2179,8 @@ function flutuanteDemo() {
 function registrarAcoes() {
   ipcMain.handle('conta:adicionar', async () => {
     try {
-      const s = await entrarNoPokeIdle(janela);
+      const s = await entrarNoPokeIdle(janela, { dispositivo: hub.sessoes.get(contaPrincipal())?.dispositivo ?? null });
+      if (s?.nick) nicksVistos.add(s.nick); // some do relatório de erro mesmo se a conta for recusada
       // Confere as regras ANTES de gravar: uma 5ª conta gravada faria o hub recusar o cadastro inteiro ao abrir.
       const jaExiste = hub.sessoes.has(s.nick);
       const conferencia = hub.guardiao.conferirContas([...hub.sessoes.keys()].filter((n) => n !== s.nick).map((nick) => ({ nick })).concat([{ nick: s.nick }]));
@@ -2189,6 +2217,7 @@ function registrarAcoes() {
     hub.remover(nick);
     const restantes = removerConta(ARQUIVO_CONTAS, nick);
     await session.fromPartition(particaoDoJogo(nick)).clearStorageData().catch(() => {});
+    visor?.esquecerOpcoes?.(nick);
     janelasDoVoto.fechar(nick);
     // Logins da Twitch e da Kick feitos para esta conta: saem junto com ela.
     lives?.esquecerConta(nick);
@@ -2439,13 +2468,29 @@ function registrarAcoes() {
   });
   // Atividade: a lista (e marca como vista).
   // Com `nick` (o número em cima da aba da conta), só os avisos daquela conta contam como vistos.
+  let demoLimpa = false;
+  const limpeza = new Desfazer();
   ipcMain.handle('atividade:ler', async (_e, nick = null) => {
-    const lista = modoDemo && !atividade.lista.length ? (await import('./demo.js')).atividadeDemo() : atividade.lista;
+    const lista = modoDemo && !atividade.lista.length && !demoLimpa ? (await import('./demo.js')).atividadeDemo() : atividade.lista;
     atividade = typeof nick === 'string' && nick ? verConta(atividade, nick.slice(0, 40)) : { ...atividade, vistoEm: Date.now() };
     salvarAtividade();
-    return { lista, vistoEm: atividade.vistoEm };
+    return { lista: juntarBonus(lista), vistoEm: atividade.vistoEm };
   });
-  ipcMain.handle('atividade:limpar', () => { atividade = { ...atividade, lista: [], vistoEm: Date.now() }; salvarAtividade(); return true; });
+  ipcMain.handle('atividade:limpar', async () => {
+    const lista = modoDemo && !demoLimpa ? (await import('./demo.js')).atividadeDemo() : atividade.lista;
+    const tirou = limpeza.guardar(lista);
+    demoLimpa = true;
+    atividade = { ...atividade, lista: [], vistoEm: Date.now() };
+    salvarAtividade();
+    return { tirou, voltaMs: VOLTA_MS };
+  });
+  ipcMain.handle('atividade:desfazer', () => {
+    const lista = limpeza.voltar(atividade.lista, MAX_ATIVIDADE);
+    if (!lista) return false;
+    atividade = { ...atividade, lista };
+    salvarAtividade();
+    return true;
+  });
   // A aba de uma conta foi aberta: os avisos novos dela contam como vistos (o número em cima da aba some).
   ipcMain.handle('atividade:verConta', (_e, nick) => {
     if (typeof nick !== 'string' || !nick) return false;
@@ -2571,6 +2616,18 @@ function registrarAcoes() {
     const n = typeof nick === 'string' && hub?.sessoes.has(nick) ? nick : contaPrincipal();
     return n ? precificarConta(n) : { ok: false, erro: 'Nenhuma conta online.' };
   });
+  // O porquê do preço de um pokémon seu: as vendas parecidas, a faixa e o anúncio parecido mais barato que o hub já leu.
+  ipcMain.handle('precos:explicar', async (_e, nick, id, moeda) => {
+    const m = moeda === 'orb' ? 'orb' : 'gold';
+    if (modoDemo) return (await import('./demo.js')).explicarPrecoDemo(id, m);
+    const r = precificarConta(typeof nick === 'string' && hub?.sessoes.has(nick) ? nick : contaPrincipal());
+    const l = r.ok ? r.linhas.find((x) => String(x.id) === String(id)) : null;
+    if (!l?.[m]?.sugestao) return { ok: false, erro: 'Ainda não há vendas lidas para explicar este preço.' };
+    const amostras = avaliador.cache[chavePk(l.speciesId, l.shiny)]?.amostras ?? [];
+    const vendas = vendasDoPreco({ nota: l.nota, nivel: l.nivel, extras: l.extras }, amostras, m);
+    const pedidos = [...potencial.anuncios.values()].filter((a) => a.speciesId === l.speciesId && !!a.shiny === l.shiny && a.moeda === m && Math.abs(a.notaAtual - l.nota) <= 0.75 && !ehContaSua(a.vendedor, minhasContas())).map((a) => a.preco);
+    return { ok: true, linha: l, moeda: m, vendas: vendas.slice(0, 200), total: vendas.length, porque: explicarPreco(l[m].sugestao, vendas, pedidos) };
+  });
   // Simulador de status e poder: só leitura, com as fórmulas públicas do jogo.
   const pokemonBruto = (nick, id) => (typeof nick === 'string' ? hub?.sessoes.get(nick)?.conta?.pokemons ?? [] : []).find((p) => String(p.id) === String(id)) ?? null;
   ipcMain.handle('poder:lista', async (_e, nick) => {
@@ -2582,7 +2639,7 @@ function registrarAcoes() {
       const papel = (p) => (p.id === conta.activeId ? 0 : p.slot != null ? 1 : 2);
       const todos = (Array.isArray(conta?.pokemons) ? conta.pokemons : []).filter((p) => jogo.especies.has(Number(p.speciesId)));
       const pokemons = todos.sort((a, b) => papel(a) - papel(b) || Number(b.level) - Number(a.level)).slice(0, 300)
-        .map((p) => ({ id: p.id, nome: String(p.nome ?? jogo.especies.get(Number(p.speciesId)).name).slice(0, 40), nivel: Number(p.level) || 1, shiny: !!p.shiny, papel: ['ativo', 'equipe', null][papel(p)] }));
+        .map((p) => ({ id: p.id, nome: String(p.nome ?? jogo.especies.get(Number(p.speciesId)).name).slice(0, 40), nivel: Number(p.level) || 1, shiny: !!p.shiny, potencia: Number(p.potencia) || null, papel: ['ativo', 'equipe', null][papel(p)] }));
       return { ok: true, nick: n, pokemons, total: todos.length, especies: listaDeEspecies(jogo.especies) };
     } catch (erro) { return { ok: false, erro: `Não deu para carregar o catálogo do jogo: ${erro.message}` }; }
   });
@@ -2604,6 +2661,33 @@ function registrarAcoes() {
       return res;
     } catch (erro) {
       log(`Simulador de pokémon: ${erro.message}`);
+      return { ok: false, erro: `Não deu para calcular: ${erro.message}` };
+    }
+  });
+  // Simulador de times do PvP: só leitura, com os pokémon da conta e o adversário que você montou. Um pedido novo
+  // interrompe a busca do anterior.
+  let pedidoPvp = 0;
+  ipcMain.handle('pvp:simular', async (_e, pedido) => {
+    const q = pedido && typeof pedido === 'object' ? pedido : {};
+    const meuPedido = ++pedidoPvp;
+    const lista = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
+    const comum = {
+      casas: Array.isArray(q.casas) ? lista(q.casas, MAX_TIME).map(Number) : null,
+      fazer: ['posicao', 'trocas'].includes(q.fazer) ? q.fazer : 'luta',
+      rival: lista(q.rival, MAX_TIME).filter((r) => r && typeof r === 'object').map((r) => ({ speciesId: Number(r.speciesId) || null, level: Number(r.level) || 1, capricho: Object.hasOwn(CAPRICHOS, r.capricho) ? r.capricho : 'comum', zmove: r.zmove === true })),
+      continuar: () => meuPedido === pedidoPvp,
+    };
+    if (modoDemo) return (await import('./demo.js')).pvpDemo(lista(q.meu, MAX_TIME), comum);
+    try {
+      const jogo = await caca.dadosDoJogo();
+      const todos = hub?.sessoes.get(q.nick)?.conta?.pokemons ?? [];
+      return await simularTimes({
+        ...comum, meu: lista(q.meu, MAX_TIME).map((id) => pokemonBruto(q.nick, id)).filter(Boolean),
+        reservas: comum.fazer === 'trocas' ? [...todos].sort((a, b) => Number(b.level) - Number(a.level)).slice(0, 60) : [],
+        especies: jogo.especies, mod: jogo.mod, tabelaTipos: caca.porConta.get(q.nick)?.consts?.tabelaTipos ?? null,
+      });
+    } catch (erro) {
+      log(`Simulador de times: ${erro.message}`);
       return { ok: false, erro: `Não deu para calcular: ${erro.message}` };
     }
   });
@@ -2973,7 +3057,17 @@ function registrarAcoes() {
   ipcMain.handle('lives:escolher', (_e, lugar, escolha) => lives.escolher(Number(lugar), escolha ?? {}));
 }
 
+// Restos de sessão que as versões até a 1.7 deixavam no disco (a tela do jogo agora fica só na memória).
+function apagarParticoesAntigas() {
+  const pasta = join(app.getPath('userData'), 'Partitions');
+  let nomes = [];
+  try { nomes = readdirSync(pasta); } catch { return; }
+  for (const n of nomes) if (PARTICAO_ANTIGA.test(n)) try { rmSync(join(pasta, n), { recursive: true, force: true }); } catch { /* em uso: na próxima abertura */ }
+}
+
 app.whenReady().then(() => {
+  apagarParticoesAntigas();
+  if (!COM_DIAGNOSTICO) try { rmSync(join(PASTA_DADOS, 'estado.json'), { force: true }); } catch { /* fica */ }
   // Câmera, microfone, notificação etc.: negados em toda partição (session-created, lá em cima).
   if (process.platform !== 'win32') usarChaveiroDoSistema(safeStorage); // Windows usa a proteção de dados do próprio Windows
   imagens = new ImagensDoJogo({ pasta: join(PASTA_DADOS, 'jogo-cache'), log, reservaLigada: () => prefs.icones?.reserva !== false });
@@ -2983,6 +3077,11 @@ app.whenReady().then(() => {
   atualizacao = new Atualizacao({ raiz: join(AQUI, '..'), log });
   if (!modoDemo && !process.env.HUB_TESTE_UI && !process.env.HUB_TESTE_RESP) atualizacao.iniciar().catch((e) => log(`Atualização: ${e.message}`));
   visor = new VisorDoJogo(janela);
+  const lidasDaTela = lerJsonDe(ARQUIVO_TELA_DO_JOGO, {}) ?? {};
+  const gravarTela = () => { try { escreverSeguro(ARQUIVO_TELA_DO_JOGO, JSON.stringify(lidasDaTela)); } catch { /* sem disco */ } };
+  visor.lerOpcoes = (nick) => opcoesDaTela(lidasDaTela[nick]);
+  visor.guardarOpcoes = (nick, opcoes) => { if (modoDemo) return; lidasDaTela[nick] = opcoes; gravarTela(); };
+  visor.esquecerOpcoes = (nick) => { if (delete lidasDaTela[nick]) gravarTela(); };
   visor.fps = prefs.leveza.fps;
   visor.modoJogo = prefs.economia.jogo;
   visor.zoomPadrao = prefs.jogo.zoom / 100;
@@ -3078,7 +3177,7 @@ app.whenReady().then(() => {
   setInterval(() => gravarLivroEGaleria(), 60_000);
   log('Hub aberto');
   if (modoDemo) iniciarDemo();
-  iniciarDiagnostico();
+  if (COM_DIAGNOSTICO) iniciarDiagnostico();
   // Teste de queda: derruba a página pedida e confere que o hub se recupera.
   if (process.env.HUB_TESTE_QUEDA) {
     setTimeout(() => {
@@ -3132,7 +3231,8 @@ app.whenReady().then(() => {
 
 });
 
-// Diagnóstico pela pasta dados/: o hub grava o estado (sem tokens) a cada 30 s e atende pedidos
+// Diagnóstico pela pasta dados/ (só pelo iniciar.bat, no desenvolvimento, ou com HUB_DIAGNOSTICO=1; o hub instalado não
+// grava estado nem atende pedidos): o hub grava o estado (sem tokens) a cada 30 s e atende pedidos
 // escritos em dados/pedido.txt: "print" (print da janela), "lives" (retrato das páginas das lives),
 // "chat N" (print do chat escondido da live N). Serve para ajustar o hub sem precisar da sua tela.
 function iniciarDiagnostico() {

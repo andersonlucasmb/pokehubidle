@@ -31,6 +31,7 @@
 
   <aside class="lateral" id="lateral" data-modo="trilho" aria-label="Navegação">
     <button type="button" class="lat-alternar" id="lat-alternar" aria-expanded="false" title="Mostrar os nomes" aria-label="Mostrar os nomes"><svg class="lat-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="lat-nome">Recolher</span></button>
+    <button type="button" class="lat-cabeca lat-procurar" id="lat-procurar" data-acao="procurar" title="Procurar (Ctrl K)" aria-label="Procurar"><svg class="lat-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span class="lat-nome">Procurar</span></button>
     <nav class="lat-lista" id="lat-lista">
       <div class="lat-grupo" data-grupo="cacar">
         <button type="button" class="lat-cabeca" data-abre="cacar" aria-expanded="false" aria-controls="lat-cacar" title="Caçar" aria-label="Caçar"><svg class="lat-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="5"/></svg><span class="lat-nome">Caçar</span></button>
@@ -48,6 +49,7 @@
           <p class="lat-titulo-flutuante">Sua conta</p>
           <button type="button" data-acao="conta:conta">Resumo</button>
           <button type="button" data-acao="poder">Simulador de pokémon</button>
+          <button type="button" data-acao="pvp">Simulador de times (PvP)</button>
           <button type="button" data-acao="conta:xp">XP</button>
           <button type="button" data-acao="conta:capturas">Capturas</button>
           <button type="button" data-acao="conta:estoque">Poções e bolas</button>
@@ -393,6 +395,7 @@
     <div class="caca-corpo">
       <p>O hub abre as lives aqui, sem som e com as suas contas da Twitch e da Kick, para juntar pontos de canal.</p>
       <p>Em Automático, o hub escolhe entre as lives oficiais no ar. Na Kick, ele espera um tempo sorteado (30 s a 2 min) antes de abrir cada uma. Isso não esconde nada da Kick: o risco abaixo é o mesmo.</p>
+      <p>O que muda em relação ao navegador: as páginas ficam escondidas, sem som, e os quadros de anúncio e de pagamento delas não carregam. O vídeo é o player da própria plataforma.</p>
       <p><b>Risco para as suas contas da Twitch e da Kick</b> (não para a do PokeIdle): os termos das duas plataformas proíbem acessar o site por meios automatizados, e a Kick também proíbe inflar métricas. Assistir pelo hub pode ser visto assim, e os pontos ou a conta podem ser punidos. Não encontramos caso de punição por assistir sem som com a própria conta, mas a decisão e o risco são seus.</p>
       <p>Para desligar, use o botão no alto da coluna Lives.</p>
     </div>
@@ -652,6 +655,8 @@
     </div>
     <div class="caca-corpo">
       <p class="atividade-filtro" id="atividade-filtro" hidden>Só os avisos de <b id="atividade-filtro-nick"></b> <button type="button" class="botao-pequeno" id="atividade-todas">Ver todos</button></p>
+      <section class="atividade-espera" id="atividade-espera" aria-labelledby="atividade-espera-titulo" hidden><h3 class="conta-sub" id="atividade-espera-titulo">Esperando pontos</h3><ul id="atividade-espera-lista"></ul></section>
+      <p class="atividade-volta" id="atividade-volta" role="status" hidden><span id="atividade-volta-texto"></span> <button type="button" class="botao-pequeno" id="atividade-desfazer">Desfazer</button></p>
       <ol class="atividade-lista" id="atividade-lista"></ol>
     </div>
   </dialog>
@@ -793,6 +798,26 @@
     </div>
   </dialog>
 
+  <dialog class="caca pvp-dialogo" id="pvp" aria-labelledby="pvp-titulo">
+    <div class="caca-cabeca">
+      <h2 id="pvp-titulo">Simulador de times (PvP)</h2>
+      <label class="caca-campo" id="pvp-conta-campo">Conta <select id="pvp-conta"></select></label>
+      <button type="button" class="caca-fechar" id="pvp-fechar">Fechar</button>
+    </div>
+    <div class="abas-linha">
+      <div class="abas" role="tablist" aria-label="Partes do simulador de times" id="pvp-abas">
+        <button type="button" role="tab" data-pv-aba="times" aria-selected="true">Times</button>
+        <button type="button" role="tab" data-pv-aba="posicao" aria-selected="false">Posição</button>
+        <button type="button" role="tab" data-pv-aba="trocas" aria-selected="false">Trocas</button>
+        <button type="button" role="tab" data-pv-aba="como" aria-selected="false">Como é a conta</button>
+      </div>
+    </div>
+    <div class="pvp-corpo">
+      <div class="pvp-placar" id="pvp-placar" role="status" aria-live="polite"></div>
+      <div class="pvp-parte" id="pvp-parte"></div>
+    </div>
+  </dialog>
+
   <dialog class="caca galeria-dialogo" id="galeria" aria-labelledby="galeria-titulo">
     <div class="caca-cabeca">
       <h2 id="galeria-titulo">Shiny e drops raros</h2>
@@ -831,6 +856,14 @@
     <div class="caca-corpo" id="ranking-corpo"></div>
   </dialog>
 
+  <dialog class="caca procura-dialogo" id="procura" aria-label="Procurar no hub">
+    <div class="procura-campo"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <input type="text" id="procura-texto" role="combobox" aria-expanded="true" aria-controls="procura-lista" aria-autocomplete="list" aria-label="Procurar no hub" placeholder="Tela, opção ou conta" autocomplete="off" spellcheck="false">
+      <button type="button" class="caca-fechar" id="procura-fechar">Fechar</button></div>
+    <ul class="procura-lista" id="procura-lista" role="listbox" aria-label="Resultados"></ul>
+    <p class="lista-vazia" id="procura-nada" hidden>Nada com esse nome.</p>
+  </dialog>
+
   <dialog class="info-popup" id="info-popup" aria-labelledby="info-popup-titulo">
     <div class="info-popup-cabeca">
       <span class="info-popup-i" aria-hidden="true">i</span>
@@ -846,6 +879,8 @@
   <script src="paginas.js"></script>
   <script src="tela.js"></script>
   <script src="poder.js"></script>
+  <script src="pvp.js"></script>
   <script src="quadros.js"></script>
+  <script src="procura.js"></script>
 </body>
 </html>

@@ -1,6 +1,8 @@
 // Telinha da conta (como no hub do PC): o que a conta está enfrentando agora e as últimas lutas,
 // a partir dos eventos de batalha que o jogo já manda. Só leitura: nada aqui manda comando.
 
+import { ehP5 } from '../avisos-eventos.js';
+
 export const MAX_FEED = 12;
 const ITENS_RAROS = new Set([70000, 70011, 70012, 70013]);
 
@@ -12,7 +14,7 @@ export function resumirEvento(e) {
       ? { tipo: 'abate', nome: e.nome ?? null, xp: e.xpTreinador ?? e.xp ?? 0, ouro: e.ouro ?? 0, raro: (e.drops ?? []).some((d) => ITENS_RAROS.has(Number(d.itemId))) }
       : { tipo: 'desmaio' };
     case 'bola': return { tipo: 'bola', shiny: !!e.shiny, sucesso: !!e.sucesso };
-    case 'capturado': return { tipo: 'captura', nome: e.pokemon?.nome ?? null, nivel: e.pokemon?.level ?? null, qualidade: e.pokemon?.quality ?? null, shiny: !!e.pokemon?.shiny };
+    case 'capturado': return { tipo: 'captura', nome: e.pokemon?.nome ?? null, nivel: e.pokemon?.level ?? null, qualidade: e.pokemon?.quality ?? null, shiny: !!e.pokemon?.shiny, p5: ehP5(e.pokemon) };
     case 'fugiu': return { tipo: 'fugiu', nome: e.nome ?? null };
     case 'levelup': return { tipo: 'nivel', nivel: e.nivel ?? e.level ?? null };
     case 'evolucao': return { tipo: 'evolucao', nome: e.nome ?? null };
@@ -26,7 +28,8 @@ export function linhaDoEvento(e) {
   switch (e?.tipo) {
     case 'abate': return { classe: 'abate', icone: '▲', texto: `${nome(e.nome, 'Selvagem')} derrotado`, mais: { xp: Number(e.xp) || 0, ouro: Number(e.ouro) || 0, raro: !!e.raro }, pk: e.nome ?? null };
     case 'captura': return e.shiny
-      ? { classe: 'shiny', icone: '✦', texto: `${nome(e.nome, 'Pokémon')} shiny capturado!`, mais: { nivel: e.nivel ?? null }, pk: e.nome ?? null }
+      ? { classe: 'shiny', icone: '✦', texto: `${nome(e.nome, 'Pokémon')} shiny${e.p5 ? ' P5' : ''} capturado!`, mais: { nivel: e.nivel ?? null }, pk: e.nome ?? null }
+      : e.p5 ? { classe: 'shiny', icone: '★', texto: `${nome(e.nome, 'Pokémon')} P5 capturado!`, mais: { nivel: e.nivel ?? null }, pk: e.nome ?? null }
       : { classe: 'captura', icone: '◎', texto: `${nome(e.nome, 'Pokémon')} capturado`, mais: { nivel: e.nivel ?? null, qualidade: e.qualidade ?? null }, pk: e.nome ?? null };
     case 'bola': return e.shiny ? { classe: 'shiny', icone: '✦', texto: 'Shiny à vista!', mais: { fechou: !!e.sucesso }, pk: null } : null;
     case 'desmaio': return { classe: 'desmaio', icone: '✖', texto: 'Seu pokémon desmaiou', mais: null, pk: null };

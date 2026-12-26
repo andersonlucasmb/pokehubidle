@@ -12,7 +12,7 @@ import {
 } from '../reabastecer.js';
 import { VoltaAposDesmaio } from '../volta-hunt.js';
 import { AvisosDeEventos } from '../avisos-eventos.js';
-import { PREFS_PADRAO, TIPOS_AVISO, Vigia, condicoesDoHub, normalizarPrefs } from '../avisos.js';
+import { PREFS_PADRAO, TIPOS_AVISO, Vigia, condicoesDoHub, normalizarPrefs, tipoLigado } from '../avisos.js';
 import { AbatesParados } from '../painel-extras.js';
 import { custosDaSessao, inventario } from '../conta-extras.js';
 import { dadosDoCartao } from '../cartao.js';
@@ -39,7 +39,7 @@ export const CHAVES = Object.freeze({
 export const RODADAS = Object.freeze(['Reabastecer', 'Volta à hunt', 'Avisos', 'Lives', 'Atividade', 'Leituras do jogo', 'Online']);
 
 // Tipos de aviso do app (os de mercado, Passe, chocadeira e afins ficam no hub do PC).
-export const TIPOS_DO_APP = ['conta', 'captcha', 'teto', 'vpn', 'estoque', 'reabastecer', 'shiny', 'drop', 'desmaio', 'lives', 'evento', 'prey', 'termos', 'mensagem'];
+export const TIPOS_DO_APP = ['conta', 'captcha', 'teto', 'vpn', 'estoque', 'reabastecer', 'shiny', 'p5', 'drop', 'desmaio', 'lives', 'evento', 'prey', 'termos', 'mensagem'];
 // Rodadas que mandam comando para o jogo: com Parar tudo ligado, nem tentam.
 const RODADAS_COM_ACAO = new Set(['Reabastecer', 'Volta à hunt']);
 export const ROTULOS_AVISO = Object.fromEntries(TIPOS_AVISO);
@@ -301,6 +301,7 @@ export class Controle extends Emissor {
   // Tirar a conta do app: some também o que ficou guardado dela. Sem isto, entrar de novo religaria o Reabastecer
   // (que gasta ouro) e as lives sem você pedir.
   async remover(nick) {
+    const eraPrincipal = this.principal?.() === nick;
     const saiu = this.hub.remover(nick);
     if (Array.isArray(this.reab.config.contas)) {
       const contas = this.reab.config.contas.filter((n) => n !== nick);
@@ -313,7 +314,7 @@ export class Controle extends Emissor {
     this.reabAvisos.delete(nick);
     // reab.gasto fica: é o limite de ouro do dia. Tirar e pôr a conta de novo não pode zerar esse limite.
     await this.salvarReab();
-    await this.lives.esquecerConta(nick);
+    await this.lives.esquecerConta(nick, eraPrincipal);
     await this.extras.esquecerConta(nick);
     return saiu;
   }
@@ -594,8 +595,8 @@ export class Controle extends Emissor {
 
   avisar(aviso, { forcar = false } = {}) {
     // A Atividade guarda todo aviso de um tipo ligado, mesmo com o aviso no celular desligado.
-    if (forcar || this.prefs.avisos.tipos[aviso.tipo] !== false) this.extras.anotar(aviso);
-    if (!forcar && (!this.prefs.avisos.ligado || this.prefs.avisos.tipos[aviso.tipo] === false)) return null;
+    if (forcar || tipoLigado(aviso, this.prefs.avisos.tipos)) this.extras.anotar(aviso);
+    if (!forcar && (!this.prefs.avisos.ligado || !tipoLigado(aviso, this.prefs.avisos.tipos))) return null;
     // No registro (que pode ir para um relatório) não entra o nick de quem te mandou mensagem.
     this.log(aviso.tipo === 'mensagem' ? `Aviso: ${String(aviso.titulo).split(':')[0]}: mensagem recebida` : `Aviso: ${aviso.titulo}${aviso.texto ? ` — ${aviso.texto}` : ''}`);
     this.emit('aviso', aviso);
@@ -663,7 +664,7 @@ export class Controle extends Emissor {
   exportar() {
     return JSON.stringify({
       formato: 'pokehubidle-backup', versao: 1, em: new Date(this.agora()).toISOString(),
-      reabastecer: { config: this.reab.config },
+      reabastecer: { config: { ...this.reab.config, ativo: false, contas: [] } }, // sem os nicks
       avisos: this.prefs.avisos,
       voltaHunt: this.prefs.voltaHunt,
       dropsDesligados: this.prefs.dropsDesligados,
@@ -680,10 +681,10 @@ export class Controle extends Emissor {
     const feitos = [];
     const configReab = j.formato === 'pokehubidle-backup' ? j.reabastecer?.config : (j.config && Array.isArray(j.config.regras) ? j.config : null);
     if (configReab) {
-      this.reab.config = { ...normalizarConfig(configReab), contas: Array.isArray(configReab.contas) ? configReab.contas.map(String).slice(0, 4) : [], ativo: !!configReab.ativo };
-      if (!this.reab.config.contas.length) this.reab.config.ativo = false;
+      // Vem sempre desligado, em todas as contas: um arquivo nunca liga gasto de ouro. Quem liga é você, vendo os limites.
+      this.reab.config = { ...normalizarConfig(configReab), contas: [], ativo: false };
       await this.salvarReab();
-      feitos.push(`reabastecer (${this.reab.config.regras.length} regra${this.reab.config.regras.length === 1 ? '' : 's'}, ${this.reab.config.contas.length} conta${this.reab.config.contas.length === 1 ? '' : 's'})`);
+      feitos.push(`reabastecer (${this.reab.config.regras.length} regra${this.reab.config.regras.length === 1 ? '' : 's'}, desligado: confira os limites e ligue em cada conta)`);
     }
     if (j.avisos || j.voltaHunt) {
       this.prefs = normalizarPrefs({

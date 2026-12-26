@@ -145,7 +145,7 @@ secao('1. A tela principal', 'A conta caçando ao vivo, o ritmo por hora e as li
 secao('2. A barra lateral', 'Tudo o que o hub faz, em grupos, sempre à vista', 'lateral-grupo', [
     'A barra da esquerda tem os grupos: <b>Caçar</b>, <b>Sua conta</b>, <b>Finanças</b>, <b>Mercado</b> e <b>Hub</b>.',
     'Em janela larga ela mostra os nomes; o botão do topo recolhe para só os ícones (cada ícone abre a lista do grupo ao lado).',
-    'Atalhos: Ctrl 1 a 4 (contas), Ctrl G (visão geral), Ctrl J (jogo), Ctrl H (Onde caçar), Ctrl K (Conta), '
+    'Atalhos: Ctrl 1 a 4 (contas), Ctrl G (visão geral), Ctrl J (jogo), Ctrl H (Onde caçar), Ctrl K (procurar), Ctrl D (Conta), '
     'Ctrl L (Atividade), F1 (lista de atalhos).',
     'Em <b>Hub › Novidades</b> você revê o que mudou em cada versão. O que não cabe na janela vira páginas: use as setas <b>‹ ›</b> embaixo ou a roda do mouse.',
 ])
@@ -173,7 +173,7 @@ secao('5. Farmar na Outland', 'Drops raros: Boss Token, fragmentos e ossos', 'ca
 ])
 
 secao('6. Conta', 'Resumo, XP, capturas, estoque e bolsa', 'conta-capturas', [
-    'Abra <b>Sua conta</b> na barra lateral ou aperte Ctrl K.',
+    'Abra <b>Sua conta</b> na barra lateral ou aperte Ctrl D.',
     '<b>Capturas</b> lista o que a conta pegou, com a nota, a chance de captura e de shiny agora (com os bônus).',
     '<b>Poções e bolas</b> mostra quanto tempo duram, e o botão <b>Comprar</b> na loja de ouro.',
     '<b>Bolsa</b> mostra quanto vale o que você tem, pela média do mercado. <b>Histórico</b> mostra 7, 30 ou 90 dias.',
@@ -227,6 +227,7 @@ secao('12. Precificar meus pokémon', 'Por quanto anunciar cada pokémon da cont
     'A lista traz os pokémon que podem ir ao Mercado (nível 50+ e nota 3,5+), com o <b>sugerido</b> em ouro e em gemas.',
     'Embaixo do sugerido, a faixa: da venda rápida ao mais alto. Passe o mouse para ver quanto você recebe sem a taxa.',
     'Pokémon com <b>Z-Move</b> ou <b>AoE</b> mostram também o valor "com os discos" (o sugerido mais o preço do disco no Mercado).',
+    'Aperte <b>Por quê?</b> para ver as vendas parecidas e três preços.',
     'Aperte <b>Simular</b> para abrir o simulador com o preço sugerido.',
 ], 'O preço vem das vendas reais dos últimos 30 dias (Tabela de Preços). Com o monitor do Mercado ligado, o hub lê as espécies que faltam.')
 

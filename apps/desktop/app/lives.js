@@ -8,12 +8,14 @@ import { BrowserWindow, View, WebContentsView, app, session, shell } from 'elect
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { escreverSeguro } from '../src/arquivos.js';
 import { join } from 'node:path';
+import { mostrarEndereco } from './jogo.js';
 import { distribuirEntreContas, distribuirLives } from './lives-regras.js';
 import { amostrasRecentes, lerSaldo, ritmoDaLive } from './pontos.js';
 import { precisaRecuperar, recuperacoesRecentes, anotarTempoDoVideo, videoParado } from '../src/saude-lives.js';
 import { diaLocal, limparPorDia, porDiaDoHistorico, somarGanho } from '../src/pontos-dia.js';
 import { MOSTRAR_VIDEO_PADRAO, scriptQualidadeKick } from '../src/lives-leves.js';
 import { resgateNoSaldo } from '../src/painel-extras.js';
+import { scriptDaGaveta } from '../src/gaveta-kick.js';
 
 const PARTICAO = { twitch: 'persist:twitch', kick: 'persist:kick' };
 // Lives nas outras contas (1.2): cada conta do jogo tem o próprio login da Twitch e da Kick, numa partição separada.
@@ -123,6 +125,11 @@ const LER_CHAT = (plataforma, pegarBau) => `(async () => {
 })()`;
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// A Kick abre a gaveta do prêmio do dia por cima da página estreita: o hub a fecha, sem pegar nada (src/gaveta-kick.js).
+const semGavetaDaKick = (plataforma, wc) => {
+  if (plataforma === 'kick') wc.on('did-finish-load', () => wc.executeJavaScript(scriptDaGaveta(), true).catch(() => {}));
+};
 
 // Roda um script na página com tempo máximo: uma página que não responde nunca trava a rodada das lives.
 function rodarNaPagina(wc, codigo, limiteMs = 10_000) {
@@ -527,8 +534,11 @@ export class Lives {
     const janela = new BrowserWindow({
       parent: this.janela, width: 1000, height: 760, autoHideMenuBar: true, backgroundColor: '#0f1326',
       title: `${plataforma === 'twitch' ? 'Entrar na Twitch' : 'Entrar na Kick'}${dono ? ` (lives de ${dono})` : ''}`,
-      webPreferences: { partition: this.particao(plataforma, dono), sandbox: true, contextIsolation: true },
+      webPreferences: { partition: this.particao(plataforma, dono), sandbox: true, contextIsolation: true, spellcheck: false },
     });
+    mostrarEndereco(janela, `${plataforma === 'twitch' ? 'Entrar na Twitch' : 'Entrar na Kick'}${dono ? ` (lives de ${dono})` : ''}`);
+    janela.webContents.setWindowOpenHandler(({ url }) => ({ action: /^(https:\/\/|about:blank$)/i.test(url) ? 'allow' : 'deny' }));
+    janela.webContents.on('did-create-window', (nova) => mostrarEndereco(nova, 'Entrar'));
     janela.loadURL(plataforma === 'twitch' ? 'https://www.twitch.tv/login' : 'https://kick.com/');
     janela.on('closed', async () => {
       const ok = await this.logado(plataforma, { fresco: true, dono });
@@ -549,9 +559,10 @@ export class Lives {
     const janela = new BrowserWindow({
       parent: this.janela, width: 440, height: 760, autoHideMenuBar: true, backgroundColor: '#0f1326',
       title: `Resgatar pontos: ${l.plataforma === 'twitch' ? 'Twitch' : 'Kick'} ${l.canal}`,
-      webPreferences: { partition: this.particao(l.plataforma, l.dono), sandbox: true, contextIsolation: true, backgroundThrottling: false },
+      webPreferences: { partition: this.particao(l.plataforma, l.dono), sandbox: true, contextIsolation: true, backgroundThrottling: false, spellcheck: false },
     });
     travarNavegacao(janela.webContents, { externo: true });
+    semGavetaDaKick(l.plataforma, janela.webContents);
     janela.loadURL(urlChat(l.plataforma, l.canal)).catch(() => {});
     janela.on('closed', () => { l.ultimaLeitura = 0; });
     this.log(`Janela de resgate aberta: ${l.plataforma} ${l.canal}`);
@@ -569,9 +580,10 @@ export class Lives {
     const janela = new BrowserWindow({
       width: 1280, height: 800, autoHideMenuBar: true, backgroundColor: '#0a0d1b',
       title: `${l.plataforma === 'twitch' ? 'Twitch' : 'Kick'}: ${l.canal}`,
-      webPreferences: { partition: this.particao(l.plataforma, l.dono), sandbox: true, contextIsolation: true },
+      webPreferences: { partition: this.particao(l.plataforma, l.dono), sandbox: true, contextIsolation: true, spellcheck: false },
     });
     travarNavegacao(janela.webContents, { externo: true });
+    semGavetaDaKick(l.plataforma, janela.webContents);
     janela.loadURL(urlCanal(l.plataforma, l.canal)).catch(() => {});
     const canal = l.canal;
     l.assistindo = janela;
@@ -721,7 +733,7 @@ export class Lives {
     if (l.assistindo) return; // assistindo na janela: a telinha volta quando a janela fechar
     const player = new WebContentsView({
       webPreferences: {
-        partition: this.particao(l.plataforma, l.dono), sandbox: true, contextIsolation: true, backgroundThrottling: false,
+        partition: this.particao(l.plataforma, l.dono), sandbox: true, contextIsolation: true, backgroundThrottling: false, spellcheck: false,
         autoplayPolicy: 'no-user-gesture-required', // deixa o vídeo começar com som (que o hub silencia por fora)
       },
     });
@@ -858,7 +870,7 @@ export class Lives {
     this.fecharLeitor(l);
     if (!l.canal) return;
     const view = new WebContentsView({
-      webPreferences: { partition: this.particao(l.plataforma, l.dono), sandbox: true, contextIsolation: true, backgroundThrottling: false },
+      webPreferences: { partition: this.particao(l.plataforma, l.dono), sandbox: true, contextIsolation: true, backgroundThrottling: false, spellcheck: false },
     });
     view.webContents.setAudioMuted(true);
     travarNavegacao(view.webContents);
@@ -882,6 +894,7 @@ export class Lives {
         if (l.leitor === leitor) view.webContents.executeJavaScript(AUTO_BAU(this._pegarBau), true).catch(() => {});
       });
     }
+    semGavetaDaKick(l.plataforma, view.webContents);
     view.webContents.loadURL(urlChat(l.plataforma, l.canal)).catch((e) => { l.problema = `não consegui abrir o chat (${e.message.slice(0, 60)})`; });
   }
 

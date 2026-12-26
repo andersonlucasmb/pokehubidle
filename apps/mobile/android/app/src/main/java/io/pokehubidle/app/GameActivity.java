@@ -33,24 +33,30 @@ public class GameActivity extends AppCompatActivity {
     private static final String LER_SESSAO =
         "(function(){try{if(location.origin!=='https://pokeidle.io')return null;" +
         "var s=JSON.parse(localStorage.getItem('sessao')||'null');" +
-        "return s&&s.token?s.token:null;}catch(e){return null;}})()";
+        "return s&&s.token?{token:s.token,nick:s.nick||''}:null;}catch(e){return null;}})()";
 
     private WebView web;
     private boolean jogoAberto = false;
     private boolean saindo = false;
+    private boolean lendo = false;
+    private String contaDaTela = "";
+    private static final long ESPERA_AO_SAIR_MS = 5_000;
     private boolean podeVincular = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        LimparSessao.cancelar();
         Intent i = getIntent();
         final String nick = i.getStringExtra("nick");
         final String token = i.getStringExtra("token");
         final String dispositivo = i.getStringExtra("dispositivo");
         final String modo = i.getStringExtra("modo");
         podeVincular = i.getBooleanExtra("podeVincular", false);
-        setTitle(nick != null ? nick : "PokeIdle");
+        contaDaTela = nick != null ? nick : "";
+        final String nome = nick != null ? nick : "PokeIdle";
+        setTitle(nome);
 
         web = new WebView(this);
         WebSettings s = web.getSettings();
@@ -63,6 +69,7 @@ public class GameActivity extends AppCompatActivity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                if (!LimparSessao.podeAbrir(req)) return true;
                 String url = req.getUrl().toString();
                 // O bônus das lives vale só para a conta principal: as outras não abrem o vínculo da Twitch/Kick.
                 boolean vinculo = url.startsWith("https://id.twitch.tv/oauth2") || url.startsWith("https://id.kick.com/oauth");
@@ -74,10 +81,22 @@ public class GameActivity extends AppCompatActivity {
             }
 
             @Override
+            public void onPageStarted(WebView v, String url, android.graphics.Bitmap icone) {
+                // Fora do site do jogo, o título mostra o endereço: dá para conferir antes de digitar.
+                boolean noJogo = url != null && url.startsWith(ORIGEM + "/");
+                setTitle(noJogo ? nome : LimparSessao.titulo(nome, url));
+            }
+
+            @Override
             public void onPageFinished(WebView v, String url) {
-                if (jogoAberto || saindo) return;
+                if (saindo) {
+                    if (url != null && url.startsWith(ORIGEM + "/")) lerEFechar();
+                    return;
+                }
+                if (jogoAberto) return;
                 if (url != null && url.startsWith(ORIGEM + "/terms")) {
                     jogoAberto = true;
+                    LimparSessao.marcar(GameActivity.this, true);
                     String js = "localStorage.setItem('sessao'," + JSONObject.quote(sessaoJson(nick, token)) + ");" +
                         "localStorage.setItem('id-dispositivo'," + JSONObject.quote(dispositivo != null ? dispositivo : "") + ");" +
                         chavesDoModo(modo) + "true";
@@ -115,17 +134,34 @@ public class GameActivity extends AppCompatActivity {
             finish();
             return;
         }
+        // Em outro site (a tela de vincular a Twitch, por exemplo), volta ao do jogo: a sessão só sai de lá.
+        String url = web.getUrl();
+        if (url != null && url.startsWith(ORIGEM + "/")) {
+            lerEFechar();
+        } else {
+            web.loadUrl(ORIGEM + "/terms");
+            web.postDelayed(this::lerEFechar, ESPERA_AO_SAIR_MS); // sem rede: fecha assim mesmo e limpa na próxima abertura
+        }
+    }
+
+    private void lerEFechar() {
+        if (web == null || lendo) return;
+        lendo = true;
         web.evaluateJavascript(LER_SESSAO, valor -> {
             String token = null;
-            if (valor != null && valor.startsWith("\"") && valor.length() > 2) {
+            if (valor != null && valor.startsWith("{")) {
                 try {
-                    token = new JSONObject("{\"t\":" + valor + "}").optString("t", null);
+                    JSONObject o = new JSONObject(valor);
+                    // Você entrou com outra conta nesta tela: a sessão dela não é desta.
+                    if (o.optString("nick", "").equalsIgnoreCase(contaDaTela)) token = o.optString("token", null);
                 } catch (Exception ignorado) {
                     token = null;
                 }
             }
             final String novo = token;
-            web.evaluateJavascript("localStorage.removeItem('sessao')", r -> {
+            if (web == null) return;
+            web.evaluateJavascript(LimparSessao.TIRAR, r -> {
+                if ("\"ok\"".equals(r)) LimparSessao.marcar(this, false);
                 Intent res = new Intent();
                 if (novo != null && !novo.isEmpty()) res.putExtra("token", novo);
                 setResult(RESULT_OK, res);

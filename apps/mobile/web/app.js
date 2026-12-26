@@ -177,6 +177,18 @@ function icShiny() {
   return s;
 }
 
+// P5, a potência máxima: o cinco num selo, no mesmo tamanho do brilho do Shiny.
+const ehP5 = (p) => Number(p?.potencia) >= 5;
+function icP5() {
+  const s = document.createElementNS(SVG, 'svg');
+  for (const [k, v] of Object.entries({ class: 'ic-p5', viewBox: '0 0 13 13', 'shape-rendering': 'crispEdges', role: 'img', 'aria-label': 'P5' })) s.setAttribute(k, v);
+  for (const [classe, d] of [
+    ['contorno', 'M2 0h9v1h1v1h1v9h-1v1h-1v1H2v-1H1v-1H0V2h1V1h1z'], ['luz', 'M2 1h9v1h1v9h-1v1H2v-1H1V2h1z'],
+    ['contorno', 'M4 3h5v1H5v1h3v1h1v3H8v1H5V9H4V8h1v1h3V6H4z'],
+  ]) { const c = document.createElementNS(SVG, 'path'); c.setAttribute('class', classe); c.setAttribute('d', d); s.append(c); }
+  return s;
+}
+
 const barrinha = (frac) => (Number.isFinite(frac) ? el('div', { class: 'barra' }, el('span', { 'data-pct': Math.round(frac * 100) })) : null);
 // 2.2: cartão limpo: drops raros, mochila, pokémon caçando, Treinador com os bônus de XP,
 // XP / Gold / Abatidos com o valor por hora, tempo e lucro. Depot e verificação só quando pedem atenção.
@@ -192,7 +204,28 @@ function horasMinutos(ms) {
   const min = Math.floor((Number(ms) || 0) / 60_000);
   return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`;
 }
-function cartaoDaConta(c) {
+// Com duas contas ou mais, cada uma é uma linha: o essencial e dois botões, para todas caberem sem rolar.
+function linhaDaConta(c) {
+  const t = c.cartao?.treinador ?? {};
+  const pk = c.ativo;
+  const alerta = c.captcha ? 'Verificação de humano' : c.semAbatesMin >= 10 ? `sem abates há ${c.semAbatesMin} min`
+    : c.teto?.nivelColecao === 'cheio' ? 'Coleção cheia' : c.teto?.nivelDepot ? `Depot ${inteiro(c.teto.depot)} / ${inteiro(c.teto.maxDepot)}` : null;
+  const numeros = [t.xpH ? `${curto(t.xpH)} XP/h` : null, t.ouroH ? `${curto(t.ouroH)} ouro/h` : null].filter(Boolean);
+  const situacao = noJogo === c.nick ? 'tela do jogo aberta' : c.status !== 'online' ? c.rotulo : null;
+  return el('li', { 'data-nick': c.nick, class: 'linha-conta' },
+    pk?.nome ? icPk(pk.nome, 38, 'lc-ic') : el('span', { class: 'lc-ic' }),
+    el('div', { class: 'lc-texto' },
+      el('p', { class: 'lc-nome' }, el('i', { class: `ponto ${classeDoStatus(c.status)}`, 'aria-hidden': 'true' }), el('b', { translate: 'no', texto: c.nick }),
+        c.nick === principal() ? el('span', { class: 'lc-principal', role: 'img', 'aria-label': 'principal', texto: '★' }) : null,
+        c.avisosNovos ? el('button', { type: 'button', class: 'conta-avisos', title: 'Ver os avisos desta conta', 'aria-label': `${c.avisosNovos} aviso${c.avisosNovos === 1 ? '' : 's'}`, onclick: () => verAvisosDaConta(c.nick) }, inteiro(c.avisosNovos)) : null),
+      el('p', { class: 'lc-caca' }, pk?.nome ? el('span', { translate: 'no', texto: pk.nome }) : 'sem pokémon', pk?.nivel != null ? ` nv ${inteiro(pk.nivel)}` : null, pk?.shiny ? icShiny() : null, ehP5(pk) ? icP5() : null,
+        ' · ', c.noCentro ? 'No Centro Pokémon' : c.hunt ? el('span', { translate: 'no', texto: c.hunt.nome }) : 'sem hunt'),
+      alerta || situacao ? el('p', { class: `lc-num ${alerta ? 'alerta-txt' : ''}`, texto: alerta ?? situacao })
+        : el('p', { class: 'lc-num' }, ...(numeros.length ? comPontos(numeros.map((n) => el('span', { texto: n }))) : ['medindo o ritmo']))),
+    botao('Infos', () => abrirDetalhes(c.nick), { class: 'lc-btn', 'aria-label': `Infos de ${c.nick}` }),
+    botao('Jogo', () => verJogo(c.nick), { class: `lc-btn${c.captcha ? ' ambar' : ''}`, 'aria-label': `Abrir o jogo de ${c.nick}`, disabled: !!noJogo || SEM_RETOMAR.includes(c.status) }));
+}
+function cartaoDaConta(c, { dentro = false } = {}) {
   const ligada = LIGADAS.has(c.status);
   const k = c.cartao;
   const t = k?.treinador ?? {};
@@ -206,20 +239,20 @@ function cartaoDaConta(c) {
   const depot = campo.depot && teto && (teto.nivelDepot || teto.nivelColecao === 'cheio')
     ? el('p', { class: 'cn-alerta' }, teto.nivelColecao === 'cheio' ? 'Coleção cheia' : `Depot ${inteiro(teto.depot)} / ${inteiro(teto.maxDepot)}`) : null;
   // Verificação de humano: as ações da conta param até você confirmar no jogo (o app nunca responde por você).
-  const captcha = c.captcha ? el('div', { class: 'captcha', role: 'alert' }, el('p', {}, el('b', { texto: 'Verificação de humano.' }), ' ', 'Abra o jogo e confirme.'), botao('Ver o jogo', () => verJogo(c.nick), { class: 'ambar', disabled: !!noJogo })) : null;
+  const captcha = c.captcha ? el('div', { class: 'captcha', role: 'alert' }, el('p', {}, el('b', { texto: 'Verificação de humano.' }), ' ', 'Abra o jogo e confirme.'), botao('Ver o jogo', () => { $('dialogo-conta').close(); verJogo(c.nick); }, { class: 'ambar', disabled: !!noJogo })) : null;
   const drops = k ? el('div', { class: 'cn-drops' }, ...k.drops.map((d) => el('span', { class: `cn-drop${d.n ? '' : ' zero'}`, title: d.nome }, icImg(d.ic, 26), el('b', { texto: inteiro(d.n) })))) : null;
   const mochila = k?.mochila?.length ? el('span', { class: 'cn-mochila' }, ...k.mochila.map((m) => el('span', { class: `cn-chip${m.baixo ? ' baixo' : ''}`, title: `${m.nome}${m.baixo ? ' · acaba em menos de 2 h' : ''}` }, icImg(m.ic, 18), el('b', { texto: curto(m.qtd) })))) : null;
   const pk = c.ativo;
   const cacando = c.noCentro ? 'No Centro Pokémon' : c.hunt ? c.hunt.nome : 'sem hunt';
   // O time de ponta a ponta do visor, com o brilho no canto de quem é Shiny.
-  const equipe = campo.emCampo && c.equipe?.length ? el('div', { class: 'equipe', 'aria-label': 'Pokémon em campo' }, ...c.equipe.map((x) => el('span', { class: `equipe-pk${x.desmaiado ? ' desmaiado' : ''}${x.ativo ? ' ativo' : ''}`, title: `${x.nome ?? ''}${x.shiny ? ' shiny' : ''}${x.nivel != null ? ` nv ${x.nivel}` : ''}${x.desmaiado ? ' (desmaiado)' : ''}` },
-    icPk(x.nome, 0), x.shiny ? icShiny() : null, x.desmaiado ? el('i', { 'aria-hidden': 'true', texto: '✕' }) : null, campo.nivel && x.nivel != null ? el('small', { texto: inteiro(x.nivel) }) : null))) : null;
+  const equipe = campo.emCampo && c.equipe?.length ? el('div', { class: 'equipe', 'aria-label': 'Pokémon em campo' }, ...c.equipe.map((x) => el('span', { class: `equipe-pk${x.desmaiado ? ' desmaiado' : ''}${x.ativo ? ' ativo' : ''}`, title: `${x.nome ?? ''}${x.shiny ? ' shiny' : ''}${ehP5(x) ? ' P5' : ''}${x.nivel != null ? ` nv ${x.nivel}` : ''}${x.desmaiado ? ' (desmaiado)' : ''}` },
+    icPk(x.nome, 0), x.shiny ? icShiny() : null, ehP5(x) ? icP5() : null, x.desmaiado ? el('i', { 'aria-hidden': 'true', texto: '✕' }) : null, campo.nivel && x.nivel != null ? el('small', { texto: inteiro(x.nivel) }) : null))) : null;
   // O visor creme (retrô, como a telinha antiga), parado: hunt, nível, pokémon em campo, barras e os bônus de XP.
   const visor = el('div', { class: 'telinha cn-visor' },
     el('div', { class: 'telinha-topo' }, el('span', { class: 'telinha-hunt', translate: c.hunt ? 'no' : null, texto: cacando }), campo.nivel && c.nivel != null ? el('span', { texto: `treinador nv ${inteiro(c.nivel)}` }) : null),
     campo.emCampo ? el('div', { class: 'telinha-alvo-linha' },
       pk?.nome ? icPk(pk.nome, 0, 'ic-alvo') : null,
-      el('div', {}, el('p', { class: 'telinha-alvo', translate: 'no' }, pk?.nome ?? '—', pk?.shiny ? icShiny() : null), campo.nivel && pk?.nivel != null ? el('p', { class: 'telinha-rotulo', texto: `nv ${inteiro(pk.nivel)}` }) : null)) : null,
+      el('div', {}, el('p', { class: 'telinha-alvo', translate: 'no' }, pk?.nome ?? '—', pk?.shiny ? icShiny() : null, ehP5(pk) ? icP5() : null), campo.nivel && pk?.nivel != null ? el('p', { class: 'telinha-rotulo', texto: `nv ${inteiro(pk.nivel)}` }) : null)) : null,
     equipe,
     campo.nivel ? el('div', { class: 'cn-barras' }, barrinha(c.nivelPct), barrinha(pk?.pct)) : null,
     t.bonusPct ? el('p', { class: 'cn-bonus-linha' }, el('b', { texto: `+${t.bonusPct}% XP` }), ...(t.selos ?? []).map((x) => el('span', { texto: `${x.nome} +${x.pct}%` }))) : null);
@@ -233,21 +266,23 @@ function cartaoDaConta(c) {
     el('span', { class: 'cn-fim' },
       campo.sessao ? el('span', { title: 'Tempo online' }, '⏱ ', el('b', { texto: horasMinutos(k.tempoMs) })) : null,
       campo.custos && k.lucro != null ? el('span', { class: k.lucro < 0 ? 'neg' : 'pos' }, 'Lucro ', el('b', { texto: curto(k.lucro) })) : null)) : null;
-  return el('li', { 'data-nick': c.nick, class: `cartao${c.captcha ? ' com-captcha' : ''}` },
+  // Na janela da conta, um botão que abre outra tela fecha a janela antes.
+  const ir = (f) => () => { if (dentro) $('dialogo-conta').close(); f(); };
+  return el(dentro ? 'div' : 'li', { 'data-nick': c.nick, class: `cartao${c.captcha ? ' com-captcha' : ''}` },
     el('div', { class: 'conta-painel' },
       el('div', { class: 'conta-topo' },
         el('i', { class: `ponto ${classeDoStatus(c.status)}`, 'aria-hidden': 'true' }),
-        el('h3', { class: 'conta-nick', translate: 'no', texto: c.nick }),
+        dentro ? el('span', { class: 'conta-nick' }) : el('h3', { class: 'conta-nick', translate: 'no', texto: c.nick }),
         c.vip?.ativo ? el('span', { class: 'selo', texto: 'VIP' }) : null,
         c.nick === principal() ? el('span', { class: 'selo discreto-selo', texto: 'principal' }) : null,
-        c.avisosNovos ? el('button', { type: 'button', class: 'conta-avisos', title: 'Ver os avisos desta conta', onclick: () => verAvisosDaConta(c.nick) }, `${c.avisosNovos} aviso${c.avisosNovos === 1 ? '' : 's'}`) : null,
+        c.avisosNovos ? el('button', { type: 'button', class: 'conta-avisos', title: 'Ver os avisos desta conta', onclick: ir(() => verAvisosDaConta(c.nick)) }, `${c.avisosNovos} aviso${c.avisosNovos === 1 ? '' : 's'}`) : null,
         el('span', { class: `conta-status ${classeDoStatus(c.status)}` }, status)),
       captcha, depot, visor,
       el('div', { class: 'botoes conta-botoes' },
-        botao('Trocar hunt', () => abrirTrocaDeHunt(c.nick), { class: 'ambar', disabled: c.status !== 'online' }),
-        botao('Ver o jogo', () => verJogo(c.nick), { disabled: !!noJogo || SEM_RETOMAR.includes(c.status) }),
+        botao('Trocar hunt', ir(() => abrirTrocaDeHunt(c.nick)), { class: 'ambar', disabled: c.status !== 'online' }),
+        botao('Ver o jogo', ir(() => verJogo(c.nick)), { disabled: !!noJogo || SEM_RETOMAR.includes(c.status) }),
         ligada ? botao('Pausar', () => pausar(c.nick)) : botao('Conectar', () => retomar(c.nick), { disabled: SEM_RETOMAR.includes(c.status) || noJogo === c.nick }),
-        botao('Mais', () => abrirDetalhes(c.nick), { class: 'discreto-btn' }))),
+        dentro ? null : botao('Mais', () => abrirDetalhes(c.nick), { class: 'discreto-btn' }))),
     drops, numeros, rodape,
     chips.length ? el('p', { class: 'chips' }, ...chips) : null,
   );
@@ -299,9 +334,19 @@ function desenharContas() {
   $('contas-atencao').replaceChildren(...alertas.map(cartaoDeAlerta));
   // ordem: online primeiro, depois as outras calmas (conectando, pausadas)
   const calmas = cartoes.filter((c) => !precisaDeVoce(c)).sort((a, b) => (b.status === 'online') - (a.status === 'online'));
-  $('contas').replaceChildren(...calmas.map(cartaoDaConta));
+  const emLinhas = cartoes.length > 1;
+  $('contas').classList.toggle('em-linhas', emLinhas);
+  $('contas').replaceChildren(...calmas.map((c) => (emLinhas ? linhaDaConta(c) : cartaoDaConta(c))));
+  if ($('dialogo-conta').open) desenharCartaoDaJanela(cartoes);
   // A CSP não deixa style= no HTML: a largura da barra vai pelo CSSOM.
   for (const x of document.querySelectorAll('.barra span[data-pct]')) x.style.width = `${x.dataset.pct}%`;
+}
+
+// A janela da conta começa pelo cartão inteiro dela.
+function desenharCartaoDaJanela(cartoes = ctl.cartoes()) {
+  const c = cartoes.find((x) => x.nick === contaAberta);
+  $('conta-cartao').replaceChildren(...(c && cartoes.length > 1 ? [cartaoDaConta(c, { dentro: true })] : []));
+  for (const x of $('conta-cartao').querySelectorAll('.barra span[data-pct]')) x.style.width = `${x.dataset.pct}%`;
 }
 
 async function atualizarServico() {
@@ -367,6 +412,7 @@ async function adicionar() {
   avisar('');
   let s;
   try { s = await android.entrar(); } catch (erro) { anotar(`Entrar: ${erro.message}`); return; }
+  nicksVistos.add(s.nick); // some do relatório de erro mesmo se a conta for recusada
   const conferencia = ctl.conferirNovaConta(s.nick);
   if (!conferencia.ok) {
     const outras = [...ctl.hub.sessoes.keys()].filter((n) => n !== s.nick).length;
@@ -571,6 +617,7 @@ $('conta-remover').addEventListener('click', () => { const nick = contaAberta; $
 
 function desenharDetalhes() {
   if (!contaAberta) return;
+  desenharCartaoDaJanela();
   const d = ctl.extras.detalhe(contaAberta);
   if (!d.ok) {
     $('conta-ao-vivo').replaceChildren();
@@ -598,7 +645,7 @@ function desenharDetalhes() {
   linhas.push(el('li', {}, `Gasto da caça: ${curto(d.custos.custo)} de ouro`, ' · ', `online ${duracao(d.horas * 3_600_000)}`));
   $('conta-linhas').replaceChildren(...linhas);
   $('conta-capturas').replaceChildren(...d.capturas.map((c) => el('li', {},
-    new Date(c.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), ' · ', icPk(c.nome, 22, 'ic-lista'), fixo(c.nome ?? 'Pokémon'), c.nivel != null ? ` nv ${c.nivel}` : '', c.shiny ? ' ✦' : '')));
+    new Date(c.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), ' · ', icPk(c.nome, 22, 'ic-lista'), fixo(c.nome ?? 'Pokémon'), c.nivel != null ? ` nv ${c.nivel}` : '', c.shiny ? ' ✦' : '', ehP5(c) ? icP5() : '')));
   desenharAusencia();
 }
 
@@ -755,7 +802,7 @@ function desenharFarm() {
     ganho > 0.005 ? `o melhor rende ${Math.round(ganho * 100)}% a mais que o de agora` : ativo ? 'o de agora já é o melhor desta lista' : null,
   ]));
   $('farm-lista').replaceChildren(...(lista.length ? lista.map((l) => el('li', { class: `farm-linha${l.ativo ? ' atual' : ''}` },
-    el('span', { class: 'farm-topo' }, icPk(l.nome, 32), el('b', {}, fixo(l.nome)), l.shiny ? icShiny() : '', ' ', `nível ${inteiro(l.nivel)}`, ...(l.ativo ? [' · ', 'caçando agora'] : l.equipe ? [' · ', 'na equipe'] : []), ...(l.inicial ? [' · ', 'inicial'] : [])),
+    el('span', { class: 'farm-topo' }, icPk(l.nome, 32), el('b', {}, fixo(l.nome)), l.shiny ? icShiny() : '', ehP5(l) ? icP5() : '', ' ', `nível ${inteiro(l.nivel)}`, ...(l.ativo ? [' · ', 'caçando agora'] : l.equipe ? [' · ', 'na equipe'] : []), ...(l.inicial ? [' · ', 'inicial'] : [])),
     el('small', {}, ...comPontos(l.tipos.map((t) => TIPO_PT[t] ?? t))),
     el('span', {}, 'XP:', ' ', ...(l.melhorXp ? [fixo(l.melhorXp.nome), ' · ', `${curto(l.melhorXp.xpH)}/h`, ' · ', `${inteiro(l.melhorXp.abatesH)} abates/h`] : ['—'])),
     el('span', {}, 'Ouro:', ' ', ...(l.melhorOuro ? [fixo(l.melhorOuro.nome), ' · ', `${curto(l.melhorOuro.ouroH)}/h`] : ['—']))))
@@ -781,7 +828,7 @@ async function montarRelatorioDoApp() {
     contas,
     prefs: { avisos: ctl?.prefs, reabastecer: ctl?.reab?.config, tema: globalThis.TEMA?.atual, parado: ctl?.parado },
     registros: registro,
-    outrosNicks: [...nicksVistos], // contas tiradas do app também somem do relatório
+    outrosNicks: [...nicksVistos, ...(ctl?.reab?.config?.contas ?? [])], // contas tiradas do app também somem do relatório
   }).replace(/^Hub: /m, 'App: ').replace(/^Electron: .*\n/m, '').replace('== Registro do hub', '== Registro do app');
   relatorioAtual = texto;
   $('relatorio-texto').textContent = texto;
@@ -1219,6 +1266,10 @@ function ligarTela() {
   $('apoie-copiar-codigo').addEventListener('click', () => copiar(codigoPix(), 'Código Pix copiado. Cole no app do seu banco.'));
   $('apoie-copiar-chave').addEventListener('click', () => copiar(APOIO.chave, 'Chave Pix copiada.'));
   $('apoie-copiar-ref').addEventListener('click', () => copiar(LINK_INDICACAO, 'Link de indicação copiado.'));
+  $('bloco-licencas').addEventListener('toggle', async () => {
+    if (!$('bloco-licencas').open || $('licencas-texto').textContent) return;
+    try { $('licencas-texto').textContent = await (await fetch('licencas.txt')).text(); } catch { $('licencas-texto').textContent = 'Veja em github.com/andersonlucasmb/pokehubidle'; }
+  });
   $('apoie-abrir-ref').addEventListener('click', async () => { try { await android.abrirPagina(LINK_INDICACAO); } catch (erro) { $('apoie-estado').textContent = `Não abriu: ${erro.message}`; } });
   $('auto-bola').addEventListener('change', (ev) => mudarAutomacao({ autoBallSemParar: ev.target.value === 'semParar', autoBallAteCapturar: ev.target.value === 'ateCapturar' }));
   $('auto-pocao').addEventListener('change', (ev) => mudarAutomacao({ autoPotion: ev.target.checked }));

@@ -4,12 +4,15 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 
 const EH_WINDOWS = process.platform === 'win32';
 
+// O caminho inteiro do PowerShell do Windows: um arquivo com o mesmo nome na pasta atual nunca é aberto no lugar dele.
+export const POWERSHELL = EH_WINDOWS ? join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe') : 'powershell.exe';
+
 function powershell(script, entrada) {
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+  const r = spawnSync(POWERSHELL, ['-NoProfile', '-NonInteractive', '-Command', script], {
     input: entrada, encoding: 'utf8', windowsHide: true, maxBuffer: 1024 * 1024,
   });
   if (r.status !== 0) throw new Error(`PowerShell falhou: ${(r.stderr || '').trim().slice(0, 200)}`);

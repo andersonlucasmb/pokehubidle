@@ -20,14 +20,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: 21
@@ -46,7 +46,7 @@ jobs:
           export APP_VERSION_CODE="$(node ../../../tools/notas-da-versao.mjs --codigo-android)"
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: apk-sem-assinatura
           if-no-files-found: error
@@ -59,7 +59,7 @@ jobs:
     timeout-minutes: 10
     environment: assinatura # os segredos da chave ficam neste ambiente, com a sua aprovação antes de cada uso
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: apk-sem-assinatura
       - name: Alinha e assina
@@ -81,10 +81,11 @@ jobs:
           "$BT/apksigner" sign --ks "$LOJA" --ks-key-alias "$ALIAS" --ks-pass env:SENHA_LOJA --key-pass env:SENHA_CHAVE "saida/PokeHubIdle-$V.apk"
           "$BT/apksigner" verify --print-certs "saida/PokeHubIdle-$V.apk" | tee "$RUNNER_TEMP/certificado.txt"
           # Com a impressão da chave cadastrada (variável POKEHUB_CERT_SHA256), uma chave trocada para aqui.
+          if [ -z "$CERT_SHA256" ]; then echo "::warning::Sem a variável POKEHUB_CERT_SHA256, a impressão da chave não foi conferida."; fi
           if [ -n "$CERT_SHA256" ]; then grep -qiF "$(printf '%s' "$CERT_SHA256" | tr -d ': ')" "$RUNNER_TEMP/certificado.txt" || { echo "::error::O APK foi assinado com outra chave."; exit 1; }; fi
           rm -f saida/*.idsig
           (cd saida && sha256sum -- *.apk > SHA256SUMS.txt)
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: apk-assinado
           if-no-files-found: error
@@ -98,13 +99,13 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: apk-assinado
           path: saida

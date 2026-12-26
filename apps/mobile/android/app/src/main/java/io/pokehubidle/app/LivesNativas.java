@@ -72,6 +72,15 @@ final class LivesNativas {
         return CookieManager.getInstance();
     }
 
+    /** O login da conta principal fica nos cookies de sempre (sem perfil): ao tirar a principal do app, tudo sai. */
+    static void apagarPrincipal() {
+        CookieManager c = CookieManager.getInstance();
+        c.removeAllCookies(null);
+        c.flush();
+        android.webkit.WebStorage.getInstance().deleteOrigin("https://www.twitch.tv");
+        android.webkit.WebStorage.getInstance().deleteOrigin("https://kick.com");
+    }
+
     /** Apaga o perfil da conta. Um perfil já usado nesta abertura não pode ser apagado: aí, tira os cookies e os dados. */
     static void apagarPerfil(String perfil) {
         if (!perfilValido(perfil) || !perfisSuportados()) return;

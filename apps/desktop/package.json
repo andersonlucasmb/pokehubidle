@@ -1,6 +1,6 @@
 {
   "name": "pokeidle-hub",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Hub não oficial do PokeIdle: contas sem navegador, Guardião, métricas e painel local. Sem ligação com o Pokeidle.io nem com a The Pokémon Company.",
   "author": "Anderson Lucas Moreira <andersonlucasmb@gmail.com>",
   "type": "module",
@@ -26,7 +26,7 @@
   "license": "MIT",
   "private": true,
   "devDependencies": {
-    "electron": "^45.5.0"
+    "electron": "^45.8.2"
   },
   "build": {
     "appId": "io.pokeidle.hub.pernastortas",
@@ -47,6 +47,13 @@
       "!node_modules/quickjs-emscripten-core/dist/*.d.*"
     ],
     "asar": true,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true
+    },
     "win": {
       "target": [
         "nsis",

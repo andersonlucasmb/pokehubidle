@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { atualizarToken, lerContas } from './cofre.js';
+import { POWERSHELL, atualizarToken, lerContas } from './cofre.js';
 import { PASTA_DADOS, carregarConfig } from './config.js';
 import { Hub } from './hub.js';
 import { criarPainel } from './painel.js';
@@ -58,7 +58,7 @@ servidor.listen(config.porta, config.host, () => {
   }
   manterAcordado();
   if (config.abrirPainel && process.platform === 'win32') {
-    spawn('cmd.exe', ['/c', 'start', '', `http://127.0.0.1:${config.porta}`], { windowsHide: true, stdio: 'ignore' }).unref();
+    spawn(join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe'), ['/c', 'start', '', `http://127.0.0.1:${config.porta}`], { windowsHide: true, stdio: 'ignore' }).unref();
   }
 });
 
@@ -69,7 +69,7 @@ function manterAcordado() {
   const script = `
 $t = Add-Type -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);' -Name 'Acordado' -Namespace 'Hub' -PassThru
 while ($true) { [void]$t::SetThreadExecutionState([uint32]"0x80000001"); Start-Sleep -Seconds 50 }`;
-  acordado = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, stdio: 'ignore' });
+  acordado = spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, stdio: 'ignore' });
   log('PC mantido acordado enquanto o hub estiver aberto (a tela pode apagar normalmente).');
 }
 

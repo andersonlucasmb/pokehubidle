@@ -25,7 +25,7 @@ const inteiro = (v, min, max) => Math.min(max, Math.max(min, Math.floor(Number(v
 export function normalizarConfig(c = {}) {
   const base = CONFIG_PADRAO;
   const regras = (Array.isArray(c.regras) ? c.regras : base.regras)
-    .filter((r) => (r.kind === 'item' || r.kind === 'ball') && Number.isInteger(Number(r.id)) && Number(r.id) > 0)
+    .filter((r) => r && (r.kind === 'item' || r.kind === 'ball') && Number.isInteger(Number(r.id)) && Number(r.id) > 0)
     .filter((r, i, lista) => lista.findIndex((x) => x.kind === r.kind && Number(x.id) === Number(r.id)) === i)
     .slice(0, 6)
     .map((r) => ({

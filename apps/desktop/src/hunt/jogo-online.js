@@ -27,7 +27,7 @@ export function armazemDaPasta(pasta) {
 }
 
 export async function carregarJogo({ pasta, ...o }) {
-  const jogo = await comum.carregarJogo({ armazem: armazemDaPasta(pasta), novoMotor, ...o });
+  const jogo = await comum.carregarJogo({ armazem: armazemDaPasta(pasta), novoMotor, extras: comum.MODULOS_PVP, ...o });
   // Até a 1.3.1 a cópia ficava nestas pastas, com os caminhos trocados: não serve mais. As imagens (img/) ficam.
   if (!jogo.faltando.length) for (const velha of ['shared', 'raiz', 'assets']) { try { rmSync(join(pasta, velha), { recursive: true, force: true }); } catch { /* em uso */ } }
   return jogo;

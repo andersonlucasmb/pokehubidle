@@ -127,7 +127,14 @@ test('controle: backup leva as preferências sem sessão; importa o reabastecer.
   });
   const r = await c.importar(doHub);
   assert.equal(r.ok, true);
-  assert.deepEqual(c.reab.config.contas, ['Treinador', 'ContaDois']);
+  assert.deepEqual(c.reab.config.contas, [], 'o arquivo não liga o Reabastecer em conta nenhuma');
+  assert.equal(c.reab.config.ativo, false);
+  assert.equal(c.reab.config.ouroMaxPorDia, 40_000_000);
+  assert.equal((await c.importar(JSON.stringify({ formato: 'pokehubidle-backup', reabastecer: { config: { ativo: true, contas: ['Treinador'], regras: [null, 5] } } }))).ok, true, 'regra estragada é ignorada');
+  assert.equal(c.reab.config.ativo, false);
+  c.reab.config = { ...c.reab.config, contas: ['Treinador'], ativo: true };
+  assert.doesNotMatch(c.exportar(), /Treinador/, 'o arquivo não leva os nicks');
+  await c.importar(doHub);
   assert.equal(c.reab.config.regras[0].nome, 'Golden Potion');
   const prefsDoHub = JSON.stringify({ avisos: { ligado: true, tipos: { shiny: false } }, voltaHunt: { ligado: false } });
   assert.equal((await c.importar(prefsDoHub)).ok, true);
@@ -201,5 +208,7 @@ test('o lugar de live da conta tirada fica desligado (não passa para a principa
   assert.equal(c.lives.config.lugares[1].dono, '');
   assert.deepEqual(Object.keys(c.lives.saldos), ['twitch:canalx']);
   assert.deepEqual(apagados, ['Bia']);
+  await c.remover(c.principal());
+  assert.equal(apagados.at(-1), '', 'tirar a principal apaga o login dos cookies de sempre');
   c.encerrar();
 });
